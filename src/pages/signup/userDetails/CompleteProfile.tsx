@@ -1,155 +1,108 @@
-import React, { useState } from 'react';
-import { Logo } from '../../../components/icons/Icon';
-import { useNavigate, useLocation } from 'react-router-dom';
-import Button from '../../../components/common/button/Button';
-import { FaRegEye, FaRegEyeSlash } from 'react-icons/fa';
-import { ArrowLeftIcon}  from '../../../components/icons/Icon';
-import { CalendarIcon } from '../../../components/icons/Icon';
-import { ProfileType } from '../../../types/User';
-import { createUser } from '../../../services/Auth';
-import { validateEmail } from '../../../services/utils';
-import './CompleteProfile.css';
-
+import React, { useState } from 'react'
+import { Navigate, useNavigate, useLocation } from 'react-router-dom'
+import { Eye, EyeOff } from 'lucide-react'
+import Button from '../../../components/common/button/Button'
+import AuthLayout from '../../../components/auth/AuthLayout'
+import { createUser } from '../../../services/Auth'
+import { validateEmail } from '../../../services/utils'
 
 function CompleteProfile() {
   const [fullName, setFullName] = useState('')
-  const [password, setPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
-  const [email, setEmail] = useState('');
-  const [gender, setGender] = useState('');
-  const [dateOfBirth, setDateOfBirth] = useState('');
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
+  const [gender, setGender] = useState('')
+  const [dateOfBirth, setDateOfBirth] = useState('')
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState('')
-  const navigate = useNavigate();
-  const key = useLocation().state.key
-  const profileData: ProfileType = { fullName, email, password, dateOfBirth, gender }
+  const navigate = useNavigate()
+  const key = (useLocation().state as { key?: string } | null)?.key
 
-  function togglePasswordVisibility() {
-    setShowPassword(!showPassword);
-  }
+  if (!key) return <Navigate to="/auth/signup" replace />
 
   function handleCreateAccount(e: React.FormEvent) {
-    setIsLoading(true)
+    e.preventDefault()
     setError('')
-    e.preventDefault();
-    
-    if (email.trim() === '' || password.trim() === '' || fullName.trim() === '' || dateOfBirth.trim() === '') {
-      setIsLoading(false)
-      setError('Fill out all detail')
+    if (!fullName.trim() || !email.trim() || !password.trim() || !dateOfBirth.trim()) {
+      setError('Fill in your name, email, password and date of birth.')
       return
-    } else if (!validateEmail(email)) {
-      setIsLoading(false)
-      setError('Enter a valid email address')
-      return
-    } else {
-      
-      // call api endpoint
-      createUser({key, ...profileData})
-        .then(res => {
-          setIsLoading(false)
-          setError('')
-          if (res.success) {
-            navigate('/auth/signup/user-role', {state: {key: res.key}})
-          } else {
-            setError(res.message)
-          }
-        })
-        .catch(err => {
-          setIsLoading(false)
-          setError(err.message)
-        })
     }
+    if (!validateEmail(email)) {
+      setError('That email address doesn’t look right. Check it and try again.')
+      return
+    }
+    if (password.length < 6) {
+      setError('Use at least 6 characters for your password.')
+      return
+    }
+
+    setIsLoading(true)
+    createUser({ key: key!, fullName, email, password, dateOfBirth, gender })
+      .then(res => {
+        setIsLoading(false)
+        if (res.success) navigate('/auth/signup/user-role', { state: { key: res.key } })
+        else setError(res.message)
+      })
+      .catch(err => {
+        setIsLoading(false)
+        setError(err.message)
+      })
   }
 
   return (
-    <div className="login-wrapper">
-      <div className="login-container">
-        <div className="login-card">
-        <div className="backlink" onClick={() => navigate('/auth/signup')} 
-          style={{cursor: 'pointer'}}><ArrowLeftIcon /> <span>Back</span>
+    <AuthLayout headline="Tell us who you are." sub="Benefactors see your name when they consider taking on a debt, so use the name on your bank account.">
+      <form onSubmit={handleCreateAccount} className="auth__form" noValidate>
+        <header>
+          <h1>About you</h1>
+          <p>Your phone number is verified. Now set up your profile.</p>
+        </header>
 
-
+        <div className="g-field">
+          <label htmlFor="fullName">Full name</label>
+          <input id="fullName" autoComplete="name" placeholder="Ada Okafor" value={fullName} onChange={(e) => setFullName(e.target.value)} />
         </div>
-          <div className="avatar">
-            <Logo className="avatar-img" />
+
+        <div className="g-field">
+          <label htmlFor="email">Email</label>
+          <input id="email" type="email" autoComplete="email" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} />
+        </div>
+
+        <div className="g-field">
+          <label htmlFor="password">Password</label>
+          <div className="g-affix">
+            <input id="password" type={showPassword ? 'text' : 'password'} autoComplete="new-password"
+              placeholder="At least 6 characters" value={password} onChange={(e) => setPassword(e.target.value)} />
+            <button type="button" className="g-affix__btn" onClick={() => setShowPassword(s => !s)}
+              aria-label={showPassword ? 'Hide password' : 'Show password'}>
+              {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+            </button>
           </div>
-
-          <h2>Complete your profile</h2>
-
-          <form onSubmit={handleCreateAccount}>
-            <div className="input-row1">
-            <div className="input-group">
-              <label>Full Name</label>
-              <input 
-                type="text" 
-                placeholder='John Doe'
-                onChange={(e) => setFullName(e.target.value)}/>
-            </div>
-          
-            <div className="input-group">
-              <label>Email</label>
-              <input
-                type="email"
-                placeholder="john@doe.com"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-              />
-            </div>
-
-            <div className="input-group password-group">
-              <label>Password</label>
-              <div className="password-wrapper">
-                <input
-                  type={showPassword ? 'text' : 'password'}
-                  placeholder="Enter password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                />
-                
-                <button type="button" onClick={togglePasswordVisibility} className="toggle-password">
-                  {showPassword ? <FaRegEyeSlash /> : <FaRegEye />}
-                </button>
-              </div>
-              </div>
-            </div>
-
-            <div className="input-row">
-            <div className="input-group2">
-  <label>Date of Birth</label>
-  <div className="custom-date-wrapper">
-  <input
-    type="date"
-    value={dateOfBirth}
-    placeholder='2023-10-10'
-    onChange={(e) => setDateOfBirth(e.target.value)}
-    className={dateOfBirth ? 'filled' : ''}
-  />
-  <CalendarIcon className="calendar-icon" />
-</div>
-            </div>
-              <div className="input-group2">
-                <label>Gender</label>
-                <select value={gender} title='gender' onChange={(e) => setGender(e.target.value)}>
-                  <option value="">Select gender</option>
-                  <option value="male">Male</option>
-                  <option value="female">Female</option>
-                  <option value="other">Other</option>
-                </select>
-              </div>
-            </div>
-
-            {error && <p className="error">{error}</p>} 
-            <Button className="continue-button large-btn" isLoading={isLoading} disabled={isLoading}>Create account</Button>
-
-            <div className="footer-links">
-              <a href="/privacy">Privacy</a>
-              <a href="/terms">Terms</a>
-            </div>
-          </form>
         </div>
-      </div>
-    </div>
-  );
-};
 
-export default CompleteProfile;
+        <div className="profile-row">
+          <div className="g-field">
+            <label htmlFor="dob">Date of birth</label>
+            <input id="dob" type="date" value={dateOfBirth} onChange={(e) => setDateOfBirth(e.target.value)} />
+          </div>
+          <div className="g-field">
+            <label htmlFor="gender">Gender <span className="g-field__hint">(optional)</span></label>
+            <select id="gender" value={gender} onChange={(e) => setGender(e.target.value)}>
+              <option value="">Prefer not to say</option>
+              <option value="male">Male</option>
+              <option value="female">Female</option>
+              <option value="other">Other</option>
+            </select>
+          </div>
+        </div>
+
+        {error && <p className="g-error" role="alert">{error}</p>}
+
+        <Button className="g-btn g-btn--block" type="submit" isLoading={isLoading} disabled={isLoading}>
+          Create account
+        </Button>
+      </form>
+    </AuthLayout>
+  )
+}
+
+export default CompleteProfile

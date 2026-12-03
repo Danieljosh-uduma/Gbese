@@ -1,292 +1,105 @@
-import { useState, useEffect } from 'react';
-import './TransactionPage.css';
-import { CalendarIcon, SearchIcon, MobileIconAccepted, MobileIconUpcoming } from '../../components/icons/Icon';
-import DatePicker from 'react-datepicker';
-import 'react-datepicker/dist/react-datepicker.css';
-import TransactionDetails from './Modal/TransactionDetails';
-import { MdError } from 'react-icons/md';
-import { getTransactionHistory } from '../../services/debtTransfer';
-import { useAuth } from '../../hooks/useAuth';
+import { useMemo, useState } from 'react'
+import { Search } from 'lucide-react'
+import TransactionDetails from './Modal/TransactionDetails'
+import TxList, { TxAmount, TxIcon, txTitle } from '../../components/layout/TxList/TxList'
+import { Transaction, useTransactions } from '../../hooks/useAccount'
+import { MONEY_IN, parseApiDate, shortDate } from '../../services/format'
+import './TransactionPage.css'
 
-type Transaction = {
-  type: string;
-  amount: string;
-  createdAt: string
-  recipient: string;
-  status: string;
-  purpose?: string;
-  transferId?: string;
-  debtSource?: string;
-  incentive?: string;
-  note?: string;
-};
+type Tab = 'all' | 'debt' | 'in' | 'out'
+const TABS: { id: Tab; label: string }[] = [
+  { id: 'all', label: 'All' },
+  { id: 'debt', label: 'Debt transfers' },
+  { id: 'in', label: 'Money in' },
+  { id: 'out', label: 'Money out' },
+]
 
-
-
-function TransactionsPage() {
-  const [status, setStatus] = useState('');
-  const [amount, setAmount] = useState('');
-  const [search, setSearch] = useState('');
-  const [dateRange, setDateRange] = useState<[Date | null, Date | null]>([null, null]);
-  const [selectedTransaction, setSelectedTransaction] = useState<Transaction | null>(null);
-  const [showModal, setShowModal] = useState(false);
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const [transactionsData, setTransactionData] = useState([] as any)
-
-  const [startDate, endDate] = dateRange;
-
-  const handleReset = () => {
-    setStatus('');
-    setAmount('');
-    setSearch('');
-    setDateRange([null, null]);
-    window.location.reload();
-  };
-
-  const getStatusClass = (status: string): string => {
-    switch (status) {
-      case 'complete':
-        return 'status-complete';
-      case 'Pending':
-        return 'status-pending';
-      case 'Failed':
-        return 'status-failed';
-      default:
-        return '';
-    }
-  };
-
-  const handleViewDetails = (transaction: Transaction) => {
-    setSelectedTransaction(transaction);
-    setShowModal(true);
-  };
-
-  const closeModal = () => {
-    setSelectedTransaction(null);
-    setShowModal(false);
-  };
-
-  const filteredTransactions = transactionsData.filter((item: Transaction) => {
-    const itemDateStr = item.createdAt.split(' - ')[0];
-    const [day, month, year] = itemDateStr.split('/');
-    const fullYear = `20${year}`;
-    const itemDate = new Date(`${fullYear}-${month}-${day}`);
-
-    const isWithinDateRange =
-      startDate && endDate ? itemDate >= startDate && itemDate <= endDate : true;
-
-    const matchesSearch =
-      search === '' || item.recipient.toLowerCase().includes(search.toLowerCase());
-    const matchesStatus = status === '' || item.status === status;
-    const matchesAmount = amount === '' || item.amount.includes(amount);
-
-    return isWithinDateRange && matchesSearch && matchesStatus && matchesAmount;
-  });
-  const { user, logout } = useAuth()
-
-  useEffect(() => {
-    document.body.style.overflow = showModal ? 'hidden' : '';
-    getTransactionHistory(user?.token).then(res => {
-      if (res.success) {
-        setTransactionData(res.data)
-      } else if (res.status === 401) {
-        logout()
-      }
-    })
-    return () => {
-      document.body.style.overflow = '';
-    };
-  }, [showModal]);
-
-  return (
-    <div className="page-wrapper">
-      <div className={`transactions-page ${showModal ? 'blurred' : ''}`}>
-        {/* Tabs */}
-        <div className="tabs">
-          <button className="tab-button active">All Transactions</button>
-          <button className="tab-button">Debt Transfer</button>
-          <button className="tab-button">Request Money</button>
-        </div>
-
-        {/* Filters - visible only on desktop */}
-        <div className="desktop-only">
-        <div className="filters ">
-          <div className="search-wrapper">
-            <SearchIcon className="search-icon" />
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search by name, tags, status..."
-              className="search-input"
-            />
-          </div>
-
-          <div className="filter-row">
-            <div className="filter-inputs">
-              <div className="date-wrapper">
-                <CalendarIcon className="calendar-icon" />
-                <DatePicker
-                  selectsRange
-                  startDate={startDate}
-                  endDate={endDate}
-                  onChange={(update: [Date | null, Date | null]) => setDateRange(update)}
-                  isClearable
-                  placeholderText="Start date - End date"
-                  className="date-input"
-                />
-              </div>
-
-              <select
-              title='status'
-                value={status}
-                onChange={(e) => setStatus(e.target.value)}
-                className="select-dropdown"
-              >
-                <option value="">Status</option>
-                <option value="complete">Complete</option>
-                <option value="Pending">Pending</option>
-                <option value="Failed">Failed</option>
-              </select>
-
-              <select title='amount'
-                value={amount}
-                onChange={(e) => setAmount(e.target.value)}
-                className="select-dropdown"
-              >
-                <option value="">Amount range</option>
-                <option value="3000">₦3000</option>
-                <option value="1500">₦1500</option>
-                <option value="5000">₦5000</option>
-              </select>
-            </div>
-
-            <div className="reset-wrapper">
-              <button onClick={handleReset} className="reset-button">
-                Reset
-              </button>
-            </div>
-          </div>
-        </div>
-        </div>
-
-        {/* Table for desktop */}
-       <div className="desktop-only transaction-list">
-  {/* Header row */}
-  <div className="transaction-row transaction-header">
-    <div className="transaction-cells">Transaction Type</div>
-    <div className="transaction-cells">Amount</div>
-    <div className="transaction-cells">Date/Time</div>
-    <div className="transaction-cells">Recipient</div>
-    <div className="transaction-cells">Status</div>
-    <div className="transaction-cells action-cell">Action</div>
-  </div>
-
-  {/* Transaction rows */}
-  {filteredTransactions.map((item: Transaction, idx: number) => (
-    <div className="transaction-row" key={idx}>
-      <div className="transaction-cell">{item.type}</div>
-      <div className="transaction-cell">{item.amount}</div>
-      <div className="transaction-cell">{item.createdAt}</div>
-      <div className="transaction-cell">{item.recipient}</div>
-      <div className={`transaction-cell ${getStatusClass(item.status)}`}>{item.status}</div>
-      <div className="transaction-cell action-cell">
-        <button className="view-button" onClick={() => handleViewDetails(item)}>
-          View Details
-        </button>
-      </div>
-    </div>
-  ))}
-</div>
-
-        <div className="mobile-view">
-          <div className="mobile-transactions-container">
-
-  {/* <div className="mobile-header">
-    <ArrowLeftIcon className="back-icon" />
-    <h2 className="mobile-title">Transfer History</h2>
-  </div> */}
-    
-
-    {/* Mobile Filters - Horizontal */}
-{/* <div className="mobile-filters-row">
-  <div className="mobile-search-wrapper">
-    <SearchIcon className="mobile-search-icon" />
-    <input
-      type="text"
-      value={search}
-      onChange={(e) => setSearch(e.target.value)}
-      placeholder="Search"
-      className="mobile-search-input"
-    />
-  </div>
-
-  <select title='status'
-    value={status}
-    onChange={(e) => setStatus(e.target.value)}
-    className="mobile-select-dropdown"
-  >
-    <option value="">Status</option>
-    <option value="Complete">Complete</option>
-    <option value="Pending">Pending</option>
-    <option value="Failed">Failed</option>
-  </select>
-
-  <select title='amount'
-    value={amount}
-    onChange={(e) => setAmount(e.target.value)}
-    className="mobile-select-dropdown"
-  >
-    <option value="">Amount</option>
-    <option value="30000">₦30,000</option>
-    <option value="15000">₦15,000</option>
-    <option value="50000">₦50,000</option>
-  </select>
-</div> */}
-
-   
- 
-  <div className="mobile-transactions">
-    {filteredTransactions.map((item: Transaction, index: number) => (
-     <div className="mobile-transaction-card" key={index}>
-    <div className="mobile-icon-section">
-    {item.status === "Complete" ? (
-      <MobileIconAccepted />
-    ) : item.status === "Pending" ? (
-      <MobileIconUpcoming />
-    ) : item.status === "Failed" ? (
-      <MdError color="red" size={40} />
-    ) : null}
-    </div>
-
-    <div className="mobile-info-section">
-    <div className="mobile-description">
-      <div className="mobile-title">Debt from {item.recipient}</div>
-      <div className="mobile-date">{(item as { date?: string }).date}</div>
-    </div>
-
-    <div className="mobile-right-section">
-      <div className="mobile-amount">{item.amount}</div>
-      <div className="mobile-bottom-row">
-      <div className={`mobile-status ${item.status.toLowerCase()}`}>{item.status}</div>
-      <button onClick={() => handleViewDetails(item)} className="mobile-view-btn">View</button>
-      </div>
-    </div>
-    </div>
-  </div>
-
-    ))}
-  </div>
-</div>
-</div>
-</div>
-
-
-      {showModal && selectedTransaction && (
-        <TransactionDetails onClose={closeModal} transaction={selectedTransaction} />
-      )}
-    </div>
-  );
+function kind(t: Transaction): Tab {
+  if (t.type === 'Debt Transfer' || t.type === 'Debt Payment') return 'debt'
+  return MONEY_IN.includes(t.type) ? 'in' : 'out'
 }
 
-export default TransactionsPage;
+export default function TransactionsPage() {
+  const [tab, setTab] = useState<Tab>('all')
+  const [status, setStatus] = useState('')
+  const [search, setSearch] = useState('')
+  const [from, setFrom] = useState('')
+  const [to, setTo] = useState('')
+  const [selected, setSelected] = useState<Transaction | null>(null)
+  const { data, loading, error, reload } = useTransactions()
+
+  const filtered = useMemo(() => data.filter(t => {
+    const d = parseApiDate(t.createdAt)
+    if (from && d && d < new Date(from)) return false
+    if (to && d && d > new Date(to + 'T23:59:59')) return false
+    if (tab !== 'all' && kind(t) !== tab) return false
+    if (status && t.status !== status) return false
+    const q = search.trim().toLowerCase()
+    return !q || [t.recipient, t.type, t.debtSource, t.transferId, t.note].some(v => v?.toLowerCase().includes(q))
+  }), [data, tab, status, search, from, to])
+
+  const filtersOn = status || search || from || to
+  const clear = () => { setStatus(''); setSearch(''); setFrom(''); setTo('') }
+
+  return (
+    <div className="hist">
+      <header className="g-page-head">
+        <h1>Transactions</h1>
+        <p>Everything that has moved in and out of your Gbese account.</p>
+      </header>
+
+      <div className="g-segment" role="group" aria-label="Transaction type">
+        {TABS.map(t => <button key={t.id} aria-pressed={tab === t.id} onClick={() => setTab(t.id)}>{t.label}</button>)}
+      </div>
+
+      <div className="hist-filters">
+        <label className="g-search hist-search">
+          <Search size={18} aria-hidden="true" />
+          <span className="sr-only">Search transactions</span>
+          <input type="search" placeholder="Search name, reference or note" value={search} onChange={e => setSearch(e.target.value)} />
+        </label>
+        <label className="hist-filter"><span>Status</span>
+          <select value={status} onChange={e => setStatus(e.target.value)}>
+            <option value="">Any</option><option>Complete</option><option>Pending</option><option>Failed</option>
+          </select>
+        </label>
+        <label className="hist-filter"><span>From</span><input type="date" value={from} onChange={e => setFrom(e.target.value)} /></label>
+        <label className="hist-filter"><span>To</span><input type="date" value={to} onChange={e => setTo(e.target.value)} /></label>
+        {filtersOn && <button className="g-btn g-btn--quiet g-btn--sm" onClick={clear}>Clear filters</button>}
+      </div>
+
+      {loading ? <div className="debts-skel" style={{ height: 280 }} aria-busy="true" />
+        : error ? (
+          <div className="g-empty"><h3>Transactions didn’t load</h3><p>{error}</p><button className="g-btn g-btn--sm" onClick={reload}>Try again</button></div>
+        ) : filtered.length === 0 ? (
+          <div className="g-empty">
+            <h3>{data.length === 0 ? 'No transactions yet' : 'Nothing matches these filters'}</h3>
+            <p>{data.length === 0 ? 'When you add money, send money or list a debt, it shows up here.' : 'Try a different date range or clear the filters.'}</p>
+            {filtersOn && <button className="g-btn g-btn--sm g-btn--ghost" onClick={clear}>Clear filters</button>}
+          </div>
+        ) : (
+          <>
+            <div className="g-table-wrap hist-table">
+              <table className="g-table">
+                <thead><tr><th>Transaction</th><th>Date</th><th>Reference</th><th>Status</th><th className="num">Amount</th></tr></thead>
+                <tbody>
+                  {filtered.map((t, i) => (
+                    <tr key={t._id ?? i} onClick={() => setSelected(t)} tabIndex={0} onKeyDown={e => e.key === 'Enter' && setSelected(t)}>
+                      <td><span className="hist-cell"><TxIcon t={t} /><span><strong>{txTitle(t)}</strong><span className="hist-type">{t.type}</span></span></span></td>
+                      <td className="muted">{shortDate(t.createdAt)}</td>
+                      <td className="muted">{t.transferId ?? '—'}</td>
+                      <td><span className={`g-chip g-chip--${t.status.toLowerCase()}`}>{t.status}</span></td>
+                      <td className="num"><TxAmount t={t} /></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div className="hist-list"><TxList items={filtered} onSelect={setSelected} /></div>
+          </>
+        )}
+
+      {selected && <TransactionDetails transaction={selected} onClose={() => setSelected(null)} />}
+    </div>
+  )
+}

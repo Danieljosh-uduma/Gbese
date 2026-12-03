@@ -1,241 +1,162 @@
-import React, { useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
-import { ArrowLeftIcon, InformationIcon } from '../../../components/icons/Icon';
-import './TransfeDebtStep3.css';
-import SpecificUserModal from '../Modal/SpecificUsers';
-import ShareLinkModal from '../Modal/ShareLinkModal';
-import SuccessModal from '../Modal/SuccessModal';
-import { uploadDetail } from '../../../services/debtTransfer';
-import { useAuth } from '../../../hooks/useAuth';
+import { useEffect, useState } from 'react'
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
+import { Store, UserRound, Link2, Check, Copy } from 'lucide-react'
+import { uploadDetail } from '../../../services/debtTransfer'
+import { benefactorList } from '../../../services/marketplace'
+import { useAuth } from '../../../hooks/useAuth'
+import { useType } from '../../../hooks/useType'
+import { benefactorListProp } from '../../../types/helpers'
+import { BankDetails } from '../../../types/debtTransfer'
+import { userType } from '../../../types/User'
+import Button from '../../../components/common/button/Button'
+import DebtSteps from '../DebtSteps'
 
-type DEBT = {
-  _id: string
-  amount: string
-  link: string
-}
-function TransferDebtStep3() {
-  const navigate = useNavigate();
+type Method = 'marketplace' | 'specific' | 'sharedLink'
+type Draft = Omit<BankDetails, 'method' | 'selectedUser'> & { incentiveType?: string }
 
-  // STATE
-  const [agreed, setAgreed] = useState(false);
-  const [showSpecificUserModal, setShowSpecificUserModal] = useState(false);
-  const [showShareLinkModal, setShowShareLinkModal] = useState(false);
-  const [showSuccess, setShowSuccess] = useState(false);
-  const [selectedUser, setSelectedUser] = useState('');
-  const location = useLocation()
-  const response = location.state? location.state.response: {}
-  const { user } = useAuth()
-  const [debt, setDebt] = useState({} as DEBT)
-  const [isLoading, setIsLoading] = useState(false)
-  // console.log(response)
+const METHODS: { id: Method; title: string; sub: string; icon: typeof Store }[] = [
+  { id: 'marketplace', title: 'List on the marketplace', sub: 'Every benefactor can see it. Usually the fastest.', icon: Store },
+  { id: 'specific', title: 'Send to someone you choose', sub: 'Only the benefactor you pick sees it.', icon: UserRound },
+  { id: 'sharedLink', title: 'Share a payment link', sub: 'Send it to friends or family on WhatsApp or SMS.', icon: Link2 },
+]
 
+export default function TransferDebtStep3() {
+  const navigate = useNavigate()
+  const { BASE_URL } = useType()
+  const { user, login, logout } = useAuth()
+  const draft = (useLocation().state as { response?: Draft } | null)?.response
+  const [method, setMethod] = useState<Method>('marketplace')
+  const [people, setPeople] = useState<benefactorListProp[] | null>(null)
+  const [receiver, setReceiver] = useState('')
+  const [agreed, setAgreed] = useState(false)
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
+  const [result, setResult] = useState<{ _id: string; amount: string; link: string } | null>(null)
+  const [copied, setCopied] = useState(false)
 
+  useEffect(() => {
+    if (method !== 'specific' || people) return
+    benefactorList(user?.token)
+      .then(res => { if (res.success) setPeople(res.data); else if (res.status === 401) logout() })
+      .catch(err => setError(err.message))
+  }, [method, people, user?.token, logout])
 
-  // SUBMIT HANDLER
-  const handleSubmit = () => {
-    setIsLoading(true)
-    if (!agreed) return;
-    let method;
+  if (!draft) return <Navigate to={`${BASE_URL}/debt-transfer`} replace />
 
-    if (showSpecificUserModal && selectedUser) {
-      setShowSpecificUserModal(false);
-      setShowSuccess(true)
-      method = 'specific'
-    } else if (showShareLinkModal) {
-      setShowShareLinkModal(false);
-      setShowSuccess(true);
-      method = 'sharedLink'
-    } else {
-      setShowSuccess(true); // fallback (e.g. marketplace)
-      method = 'marketplace'
-    }
+  const coinIncentive = draft.incentiveType === 'gbese'
+  const incentiveLabel = coinIncentive ? `${draft.incentives} coins` : draft.incentives
 
-    const request = {
-      ...response,
-      method,
-      ...(method === 'specific' && {selectedUser})
-    }
-    console.log(request)
-    uploadDetail(user?.token, request).then(res => {
-      console.log(res.data)
-        if (res.success) {
-          setIsLoading(false)
-          setDebt({
-            _id: res.data._id,
-            amount: res.data.amount,
-            link: res.data?.paymentLink
-          }) 
-        } else if (res.status === 401) {
-          navigate('/')
-        }
-      }).catch(()=> {
-        setIsLoading(false)
-        console.log('an error occurred')
+  function submit() {
+    if (method === 'specific' && !receiver) return setError('Choose who to send this debt to.')
+    if (!agreed) return setError('Confirm you agree to the terms to submit.')
+    setError('')
+    setLoading(true)
+    uploadDetail(user?.token, { ...draft!, method, selectedUser: receiver } as BankDetails)
+      .then(res => {
+        if (res.status === 401) return logout()
+        if (!res.success) throw new Error(res.message)
+        setResult({ _id: res.data._id, amount: res.data.amount, link: res.data.paymentLink })
+        if (user && coinIncentive) login({ ...user, coins: Math.max(0, user.coins - Number(draft!.incentives)) } as userType)
       })
-  };
-
- React.useEffect(() => {
-  if (showSpecificUserModal || showShareLinkModal || showSuccess) {
-    document.body.style.overflow = 'hidden';
-  } else {
-    document.body.style.overflow = 'auto';
+      .catch(err => setError(err.message))
+      .finally(() => setLoading(false))
   }
 
-  // Optional cleanup (in case component unmounts mid-modal)
-  return () => {
-    document.body.style.overflow = 'auto';
-  };
-}, [showSpecificUserModal, showShareLinkModal, showSuccess]);
-
-
-  // SUCCESS MODAL ACTIONS
-  const handleFind = () => {
-    console.log('Find Benefactor clicked');
-  };
-
-  const handleShare = () => {
-    console.log('Share Request clicked');
-  };
-
-  const handleBack = () => {
-    navigate('/dashboard');
-  };
+  function copy() {
+    navigator.clipboard?.writeText(result?.link ?? '')
+    setCopied(true)
+    setTimeout(() => setCopied(false), 1600)
+  }
 
   return (
-    <>
-      <div className={`form-page ${showSpecificUserModal || showShareLinkModal || showSuccess ? 'blurred' : ''}`}>
-        {/* HEADER */}
-        <div className="debt-header">
-          <div className="title-row">
-            <div className="back-buttons" onClick={() => navigate(-1)}>
-              <ArrowLeftIcon className="back-icon" />
-              <span className="back-text">Back</span>
-            </div>
-            <div className="title-group">
-              <h2 className="step-title">Transfer your debt</h2>
-              <p className="step-description">Complete the steps to transfer your debts.</p>
-            </div>
-          </div>
+    <DebtSteps step={4} title="Check it and send it" sub="This is how your debt will look to benefactors.">
+      <div className="g-slip g-slip--outline g-slip--stack dt-preview">
+        <div className="g-slip__body">
+          <span className="dt-preview__src">{draft.bankName}, {draft.debtSource.toLowerCase()}</span>
+          <span className="g-figure dt-preview__amount"><small>₦</small>{Number(draft.amount).toLocaleString('en-NG')}</span>
+          <span className="dt-preview__meta">
+            Due {new Date(draft.dueDate).toLocaleDateString('en-NG', { day: 'numeric', month: 'long', year: 'numeric' })}
+            {Number(draft.interestRate) > 0 && `, ${draft.interestRate}% interest`}. Ref {draft.accountNumber}.
+          </span>
+          {draft.description && <span className="dt-preview__meta">“{draft.description}”</span>}
         </div>
-
-        {/* PROGRESS */}
-        <div className="progress-sections">
-          <p>Step 4/4</p>
-          <div className="progress-bars">
-            <div className="progress-fills" style={{ width: '100%' }} />
-          </div>
-        </div>
-
-        {/* REVIEW SECTION */}
-        <div className="review-section">
-          <div className="review">
-            <p className="review-header">Review and Confirm</p>
-            <p className="review-description">Please review your debt transfer details before submitting</p>
-          </div>
-
-          <div className="debt-summary-card">
-            <p>Debt Summary</p>
-            <div className="summary-row"><span className="labels">Source</span><span className="value">{response.bankName}</span></div>
-            <div className="summary-row"><span className="labels">Debt Amount</span><span className="value">₦{response.amount}</span></div>
-            {/* <div className="summary-row"><span className="labels">Status</span><span className="value"></span></div> */}
-            <div className="summary-row"><span className="labels">Account Number</span><span className="value">{response.accountNumber}</span></div>
-            <div className="summary-row"><span className="labels">Due Date</span><span className="value">{response.dueDate}</span></div>
-            <div className="summary-row"><span className="labels">Incentive</span><span className="value">{response.incentives} Gbese Coins</span></div>
-          </div>
-        </div>
-
-        {/* TRANSFER METHOD */}
-        <div className="transfer-method-section">
-          <div className="choose-transfer">
-            <p className="how">How do you want to transfer this debts?</p>
-            <p>Choose a transfer method</p>
-          </div>
-
-          <div className="transfer-buttons">
-            <button className="btn-method active">List on marketplace</button>
-            <button className="btn-method primary" onClick={() => setShowSpecificUserModal(true)}>Send to specific users</button>
-            <button className="btn-method primary" onClick={() => setShowShareLinkModal(true)}>Share payment link</button>
-          </div>
-
-          <p className="marketplace-note">
-            Your debt will be listed on the Gbese marketplace where potential benefactors can find and accept it.
-          </p>
-          <div className="highlight-info">This option typically results in faster responses.</div>
-
-          <div className="info-box">
-            <InformationIcon className="infoo-icon" />
-            <div className="infoo-text">
-              <div className="infoo-header">Important Information</div>
-              <p className="info-sub">
-                By submitting this request, you are authorizing Gbese to facilitate the transfer of your debt obligation to another user...
-              </p>
-            </div>
-          </div>
-
-          <div className="checkbox-group">
-            <label className="checkbox-label">
-              <input type="checkbox" checked={agreed} onChange={() => setAgreed(!agreed)} />
-              <span>I agree to the Terms and Conditions</span>
-            </label>
-            <p className="terms-text">
-              I have read and agree to Gbese’s Terms of Service and Privacy Policy.
-            </p>
-          </div>
-
-          <div className="action-buttons">
-            <button className="cancel-btn" onClick={() => navigate(-1)}>Cancel</button>
-            <button className="continue-btn" disabled={!agreed} onClick={handleSubmit}>Submit Request</button>
-          </div>
+        <div className="g-slip__stub">
+          <span className="dt-preview__label">Incentive</span>
+          <span className="dt-preview__incentive">{coinIncentive && <span className="g-coin">G</span>}{incentiveLabel}</span>
         </div>
       </div>
 
-      {/* MODALS */}
-      <SpecificUserModal
-        isOpen={showSpecificUserModal}
-        onClose={() => setShowSpecificUserModal(false)}
-        agreed={agreed}
-        setAgreed={setAgreed}
-        selectedUser={selectedUser}
-        setSelectedUser={setSelectedUser}
-        onSubmit={handleSubmit}
-        setShowSpecificUserModal={setShowSpecificUserModal}
-        setShowShareLinkModal={setShowShareLinkModal}
-         onGoToMarketplace={() => {
-    setShowSpecificUserModal(false);
-    // Marketplace is the base page, so no modal needed
-  }}
-      />
+      <div className="dt-form">
+        <h2 style={{ fontSize: 'var(--step-1)' }}>Who should see it?</h2>
+        <div className="g-options" role="radiogroup" aria-label="Transfer method">
+          {METHODS.map(({ id, title, sub, icon: Icon }) => (
+            <button key={id} type="button" role="radio" aria-checked={method === id} aria-pressed={method === id}
+              className="g-option" onClick={() => { setMethod(id); setError('') }}>
+              <span className="g-option__icon"><Icon size={20} /></span>
+              <span><span className="g-option__title">{title}</span><span className="g-option__sub">{sub}</span></span>
+            </button>
+          ))}
+        </div>
 
-      <ShareLinkModal
-  isOpen={showShareLinkModal}
-  onClose={() => setShowShareLinkModal(false)}
-  agreed={agreed}
-  setAgreed={setAgreed}
-  onSubmit={handleSubmit}
-  onSendToUsers={() => {
-    setShowShareLinkModal(false);
-    setShowSpecificUserModal(true);
-  }}
-  onGoToMarketplace={() => {
-    setShowShareLinkModal(false);
-    // Marketplace is the base page, so no modal needed
-  }}
-/>
+        {method === 'specific' && (
+          <div className="g-field">
+            <label htmlFor="receiver">Benefactor</label>
+            <select id="receiver" value={receiver} onChange={e => setReceiver(e.target.value)} disabled={!people}>
+              <option value="">{people ? 'Choose a benefactor' : 'Loading benefactors…'}</option>
+              {people?.map(p => <option key={p.user._id} value={p.user._id}>{p.user.fullName}, helped {p.helped}</option>)}
+            </select>
+          </div>
+        )}
 
-      <SuccessModal
-        isOpen={showSuccess}
-        onClose={() => setShowSuccess(false)}
-        transactionId={debt._id}
-        amount={debt.amount}
-        expectedResponse="Within 48 hours"
-        onFindBenefactor={handleFind}
-        onShareRequest={handleShare}
-        onBackToDashboard={handleBack}
-        isLoading={isLoading}
-        link={debt.link}
-      />
-    </>
-  );
+        <p className="g-note">
+          <strong>Before you submit.</strong> You’re authorising Gbese to arrange for another user to take on this debt.
+          You stay responsible for it until a benefactor accepts it.
+        </p>
+
+        <label className="g-check">
+          <input type="checkbox" checked={agreed} onChange={() => setAgreed(a => !a)} />
+          <span>I’ve read and agree to Gbese’s <a href="#">Terms of Service</a> and <a href="#">Privacy Policy</a>.</span>
+        </label>
+
+        {error && <p className="g-error" role="alert">{error}</p>}
+
+        <div className="g-actions">
+          <button className="g-btn g-btn--ghost" onClick={() => navigate(-1)}>Back</button>
+          <Button onClick={submit} isLoading={loading} disabled={loading}>Submit debt</Button>
+        </div>
+      </div>
+
+      {result && (
+        <div className="g-modal" role="dialog" aria-modal="true" aria-labelledby="done-h">
+          <div className="g-modal__dialog dt-success">
+            <div className="g-modal__head">
+              <div>
+                <h2 id="done-h">Your debt is listed</h2>
+                <p>
+                  {method === 'marketplace' && 'Benefactors on the marketplace can see it now. Most reply within 48 hours.'}
+                  {method === 'specific' && 'We’ve sent it to the benefactor you chose. You’ll get a notification when they reply.'}
+                  {method === 'sharedLink' && 'Share the link below. Anyone with it can pay the debt.'}
+                </p>
+              </div>
+            </div>
+            <dl className="g-rows">
+              <div><dt>Reference</dt><dd className="dt-success__ref">{result._id}</dd></div>
+              <div><dt>Amount</dt><dd>₦{Number(result.amount).toLocaleString('en-NG')}</dd></div>
+              <div><dt>Incentive</dt><dd>{incentiveLabel}</dd></div>
+            </dl>
+            {method === 'sharedLink' && result.link && (
+              <div className="dt-link">
+                <input readOnly value={result.link} aria-label="Payment link" onFocus={e => e.target.select()} />
+                <button className="g-btn g-btn--sm" onClick={copy}>{copied ? <><Check size={16} /> Copied</> : <><Copy size={16} /> Copy</>}</button>
+              </div>
+            )}
+            <div className="g-actions">
+              <Link className="g-btn g-btn--ghost" to={`${BASE_URL}/marketplace`}>See benefactors</Link>
+              <Link className="g-btn" to={`${BASE_URL}/`}>Back to dashboard</Link>
+            </div>
+          </div>
+        </div>
+      )}
+    </DebtSteps>
+  )
 }
-
-export default TransferDebtStep3;

@@ -1,152 +1,23 @@
-import React, { useState } from 'react';
-import { Frame1, EditIcon, FrameTierIcon, CameraIcon } from '../../icons/Icon';
-import { MdAccessTime } from 'react-icons/md';
-import './KycSideCard.css';
+import { ShieldCheck, Clock } from 'lucide-react'
+import { useAuth } from '../../../hooks/useAuth'
+import { getInitials } from '../../../services/utils'
+import { readKyc } from '../kyc'
+import './KycSideCard.css'
 
-function SidebarCard() {
-  const [isEditing, setIsEditing] = useState(false);
-  const [menuOpen, setMenuOpen] = useState(false);
-  const [formData, setFormData] = useState({
-    name: 'Margaret Okoye',
-    email: 'Margaretokoye21@gmail.com',
-    number: '+234 8067 746 832',
-    bvn: '624*****832',
-  });
-
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setFormData({ ...formData, [e.target.name]: e.target.value });
-  };
-
-  const handleImageUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (file) {
-      console.log("Selected file:", file);
-    }
-  };
-
+/** Summary of who is being verified and where they are in the process. */
+export default function KycSideCard() {
+  const { user } = useAuth()
+  const kyc = readKyc()
+  const submitted = kyc.status === 'submitted'
   return (
-    <>
-      {/* Desktop View */}
-      <div className="desktop-only">
-        <div className="sidebar-card">
-          <div className="profile-pics-wrapper">
-            <div className="profile-pics">
-              <Frame1 />
-            </div>
-            <input
-              type="file"
-              accept="image/*"
-              capture="environment"
-              id="camera-upload-desktop"
-              style={{ display: 'none' }}
-              onChange={handleImageUpload}
-            />
-            <label htmlFor="camera-upload-desktop" className="camera-icon">
-              <CameraIcon />
-            </label>
-          </div>
-
-          <h3 className="center-name">{formData.name}</h3>
-
-          <p className="tier">
-            <FrameTierIcon className="icon" />
-            Tier
-          </p>
-
-          <button className="edit-btn" onClick={() => setIsEditing(!isEditing)}>
-            {!isEditing && <EditIcon className="edit-icon" />}
-            {isEditing ? 'Save' : 'Edit'}
-          </button>
-
-          <div className="personal-info">
-            <p>Personal Information</p>
-            {['name', 'email', 'number', 'bvn'].map((field) => (
-              <div className="info-row" key={field}>
-                <strong>{field.charAt(0).toUpperCase() + field.slice(1)}:</strong>
-                {isEditing ? (
-                  <input name={field} value={formData[field as keyof typeof formData]} onChange={handleChange} />
-                ) : (
-                  <span>{formData[field as keyof typeof formData]}</span>
-                )}
-              </div>
-            ))}
-            <div className="info-row">
-              <strong>KYC Status:</strong>
-              <div className="status pending">
-                <MdAccessTime className="status-icon" />
-                <span>Pending</span>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Mobile View */}
-      <div className="mobile-only">
-        {!menuOpen && (
-          <button className="menu-toggle" onClick={() => setMenuOpen(true)}>
-            ☰
-          </button>
-        )}
-
-        <div className={`sidebar-card slide-menu ${menuOpen ? 'open' : ''}`}>
-          <button className="close-btn" onClick={() => setMenuOpen(false)}>
-            ✕
-          </button>
-
-          <div className="profile-pics-wrapper">
-            <div className="profile-pics">
-              <Frame1 />
-            </div>
-            <input
-              type="file"
-              accept="image/*"
-              capture="environment"
-              id="camera-upload-mobile"
-              style={{ display: 'none' }}
-              onChange={handleImageUpload}
-            />
-            <label htmlFor="camera-upload-mobile" className="camera-icon">
-              <CameraIcon />
-            </label>
-          </div>
-
-          <h3 className="center-name">{formData.name}</h3>
-
-          <p className="tier">
-            <FrameTierIcon className="icon" />
-            Tier
-          </p>
-
-          <button className="edit-btn" onClick={() => setIsEditing(!isEditing)}>
-            {!isEditing && <EditIcon className="edit-icon" />}
-            {isEditing ? 'Save' : 'Edit'}
-          </button>
-
-          <div className="personal-info">
-            <p>Personal Information</p>
-            {['name', 'email', 'number', 'bvn'].map((field) => (
-              <div className="info-row" key={field}>
-                <strong>{field.charAt(0).toUpperCase() + field.slice(1)}:</strong>
-                {isEditing ? (
-                  <input name={field} value={formData[field as keyof typeof formData]} onChange={handleChange} />
-                ) : (
-                  <span>{formData[field as keyof typeof formData]}</span>
-                )}
-              </div>
-            ))}
-            <div className="info-row">
-              <strong>KYC Status:</strong>
-              <div className="status pending">
-                <MdAccessTime className="status-icon" />
-                <span>Pending</span>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </>
-  );
+    <aside className="kyc-card">
+      <span className="g-avatar">{user?.fullname ? getInitials(user.fullname) : '?'}</span>
+      <strong>{user?.fullname}</strong>
+      <span className="kyc-card__acct">Account {user?.acctNumber}</span>
+      <span className={`g-chip ${submitted ? 'g-chip--pending' : 'g-chip--scheduled'}`}>
+        {submitted ? <><Clock size={12} /> In review</> : <><ShieldCheck size={12} /> Not verified</>}
+      </span>
+      <p>We check your details against your bank records. We never share your BVN with other users.</p>
+    </aside>
+  )
 }
-
-export default SidebarCard;

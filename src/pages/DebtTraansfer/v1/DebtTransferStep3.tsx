@@ -1,173 +1,77 @@
-import { useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
-import { ArrowLeftIcon, InformationGreen,StashCoinIcon, MoneyDebt, MoneyRecieve } from '../../../components/icons/Icon'
-import './DebtTransferStep3.css'
-import { useType } from '../../../hooks/useType';
-import { useAuth } from '../../../hooks/useAuth';
+import { ReactNode, useState } from 'react'
+import { Navigate, useLocation, useNavigate } from 'react-router-dom'
+import { Banknote, Percent } from 'lucide-react'
+import { useType } from '../../../hooks/useType'
+import { useAuth } from '../../../hooks/useAuth'
+import DebtSteps from '../DebtSteps'
 
-function DebtTransferStep3() {
-  const navigate = useNavigate();
+type Offer = 'gbese' | 'cash' | 'percentage'
+
+export default function DebtTransferStep3() {
+  const navigate = useNavigate()
   const { BASE_URL } = useType()
-  const location = useLocation()
-  const formData = location?.state.formData
   const { user } = useAuth()
+  const formData = (useLocation().state as { formData?: Record<string, unknown> } | null)?.formData
+  const [offer, setOffer] = useState<Offer>('gbese')
+  const [value, setValue] = useState('')
   const [error, setError] = useState('')
 
-  const [selectedOffer, setSelectedOffer] = useState('');
-  const [coinAmount, setCoinAmount] = useState('');
+  if (!formData) return <Navigate to={`${BASE_URL}/debt-transfer`} replace />
 
-const isCoinValid = selectedOffer === 'gbese' && coinAmount.trim() !== '' && !isNaN(Number(coinAmount));
-  const isFormValid = selectedOffer && (selectedOffer === 'gbese' || isCoinValid)&& !error;
+  const coins = user?.coins ?? 0
+  const debt = Number(formData.amount) || 0
+  const suggested = { gbese: Math.max(5, Math.round(debt / 2500)), cash: Math.round(debt * 0.05), percentage: 5 }[offer]
 
-  function handleChange(e: React.ChangeEvent<HTMLInputElement>) {
-    setCoinAmount(e.target.value)
-    const coin = user? user.coins : 0
-    if (Number(e.target.value) > coin) {
-      setError('Insufficient coin balance')
-    } else {
-      setError('')
-    }
+  function handleContinue() {
+    const n = Number(value)
+    if (!n || n <= 0) return setError('Enter the incentive you want to offer.')
+    if (offer === 'gbese' && n > coins) return setError(`You have ${coins} coins. Offer ${coins} or fewer.`)
+    if (offer === 'percentage' && n > 50) return setError('Offer 50% or less.')
+    setError('')
+    const incentives = offer === 'gbese' ? String(n) : offer === 'cash' ? `₦${n.toLocaleString('en-NG')} cash` : `${n}% return`
+    navigate(`${BASE_URL}/debt-transfer/payment-method`, { state: { response: { ...formData, incentives, incentiveType: offer } } })
   }
-  function handleSubmit() {
-      // Proceed to next step logic here
-      const data = {
-        ...formData,
-        incentives: coinAmount
-      }
-      console.log(data)
-      // Pass the plain object to uploadDetail, not FormData
-      navigate(`${BASE_URL}/debt-transfer/payment-method`, {state: {response: data}})
-  }
+
+  const options: { id: Offer; title: string; sub: string; icon: ReactNode }[] = [
+    { id: 'gbese', title: 'Gbese coins', sub: `From your balance of ${coins} coins`, icon: <span className="g-coin" style={{ fontSize: '1.3rem' }}>G</span> },
+    { id: 'cash', title: 'Cash bonus', sub: 'A one-off payment when the debt is cleared', icon: <Banknote size={20} /> },
+    { id: 'percentage', title: 'Percentage return', sub: 'A share of the debt on top of repayment', icon: <Percent size={20} /> },
+  ]
 
   return (
-    <div className="form-page">
-      {/* Header */}
-      <div className="debt-header">
-        <div className="title-row">
-          <div className="back-buttons" onClick={() => navigate(-1)}>
-            <ArrowLeftIcon className="back-icon" />
-            <span className="back-text">Back</span>
+    <DebtSteps step={3} title="Make it worth their while" sub="Benefactors pick debts with better incentives first. You can offer one kind.">
+      <div className="dt-form">
+        <div className="g-options" role="radiogroup" aria-label="Incentive type">
+          {options.map(o => (
+            <button key={o.id} type="button" role="radio" aria-checked={offer === o.id} aria-pressed={offer === o.id}
+              className="g-option" onClick={() => { setOffer(o.id); setValue(''); setError('') }}>
+              <span className="g-option__icon" style={o.id === 'gbese' ? { background: 'var(--gold-tint)' } : undefined}>{o.icon}</span>
+              <span><span className="g-option__title">{o.title}</span><span className="g-option__sub">{o.sub}</span></span>
+            </button>
+          ))}
+        </div>
+
+        <div className="g-field">
+          <label htmlFor="incentive">{offer === 'gbese' ? 'Coins to offer' : offer === 'cash' ? 'Cash bonus' : 'Return'}</label>
+          <div className={`g-affix ${offer === 'cash' ? 'g-affix--prefix' : ''}`}>
+            {offer === 'cash' && <span className="g-affix__prefix">₦</span>}
+            <input id="incentive" inputMode="decimal" placeholder={String(suggested)} value={value}
+              onChange={e => setValue(e.target.value.replace(/[^\d.]/g, ''))} />
+            {offer !== 'cash' && <span className="g-affix__btn" aria-hidden="true">{offer === 'gbese' ? 'coins' : '%'}</span>}
           </div>
-          <div className="title-group">
-            <h2 className="step-title">Transfer your debt</h2>
-            <p className="step-description">Complete the steps to transfer your debts.</p>
-          </div>
+          <span className="g-field__hint">
+            Most debts this size get picked up with about {offer === 'cash' ? `₦${suggested.toLocaleString('en-NG')}` : offer === 'gbese' ? `${suggested} coins` : `${suggested}%`}.{' '}
+            <button type="button" className="g-link" onClick={() => setValue(String(suggested))}>Use this</button>
+          </span>
+        </div>
+
+        {error && <p className="g-error" role="alert">{error}</p>}
+
+        <div className="g-actions">
+          <button className="g-btn g-btn--ghost" onClick={() => navigate(-1)}>Back</button>
+          <button className="g-btn" onClick={handleContinue}>Continue</button>
         </div>
       </div>
-
-      {/* Progress */}
-      <div className="progress-sections">
-        <p>Step 3/4</p>
-        <div className="progress-bars">
-          <div className="progress-fills" style={{ width: '75%' }} />
-        </div>
-      </div>
-
-      {/* Make Your Offers Attractive */}
-      <div className="incentives-section">
-        <div className="incentives-header1">
-        <div className="incentives-title">Make your offers attractive</div>
-        <p className="incentives-subtitle">
-          Set incentives to make your debt transfer appealing to others.
-        </p>
-        </div>
-
-        {/* Info Box */}
-        <div className="incentives-header">
-          <InformationGreen className="info-icon" />
-          <p className="info-text">
-            Offering incentives increases the chance of your debt being accepted.
-            The more attractive your offer, the faster someone will take on your debt.
-          </p>
-        </div>
-
-        {/* Offer Options */}
-        <div className="offer-options">
-          {/* Gbese Coins */}
-          <div
-            className={`offer-option ${selectedOffer === 'gbese' ? 'selected' : ''}`}
-            onClick={() => setSelectedOffer('gbese')}
-          >
-            <div className="icon-wrapper">
-              <StashCoinIcon className="offer-icon" />
-            </div>
-            <div className="option-details">
-              <p className="option-title">Gbese Coins</p>
-              <p className="option-subtitle">Reward with platform tokens</p>
-            </div>
-          </div>
-
-          {/* Cash Bonus */}
-          <div
-            className={`offer-option ${selectedOffer === 'cash' ? 'selected' : ''}`}
-            onClick={() => setSelectedOffer('cash')}
-          >
-            <div className="icon-wrapper">
-              <MoneyDebt className="offer-icon" />
-            </div>
-            <div className="option-details">
-              <p className="option-title">Cash Bonus</p>
-              <p className="option-subtitle">Offer a one-time cash payment</p>
-            </div>
-          </div>
-
-          {/* Percentage Return */}
-          <div
-            className={`offer-option ${selectedOffer === 'percentage' ? 'selected' : ''}`}
-            onClick={() => setSelectedOffer('percentage')}
-          >
-            <div className="icon-wrapper">
-              <MoneyRecieve className="offer-icon" />
-            </div>
-            <div className="option-details">
-              <p className="option-title">Percentage Return</p>
-              <p className="option-subtitle">Offer a percentage of the debt value</p>
-            </div>
-          </div>
-        </div>
-
-        {/* Coin Input (only if Gieese selected) */}
-        {selectedOffer === 'gbese' && (
-          <div className="coin-input-group">
-            <label htmlFor="coinAmount" className="coin-label">Gbese Coins Amount</label>
-            <input
-              type="text"
-              id="coinAmount"
-              className="coin-input"
-              placeholder="0"
-              value={coinAmount}
-              onChange={handleChange}
-            />
-            {error && <p className="error coin-err">{error}</p>}
-            <p className="coin-tip">Recommended 10–15 Gbese coins (10% of debt amount).</p>
-           
-          </div>
-        )}
-
-        {/* Tips */}
-        <div className="tips-section">
-          <p className="tips-title">Tips to improve your offer:</p>
-          <ul className="tips-list">
-            <li>For cash incentives, offering 5–10% of the debt amount typically gets fastest results</li>
-            <li>Gbese coins are cheaper as they can be used for multiple transactions on the platform.</li>
-            <li>Consider the timeline - higher incentives usually lead to faster transfers.</li>
-          </ul>
-        </div>
-
-        {/* Buttons */}
-        <div className="action-buttons">
-          <button className="cancel-btn" onClick={() => navigate(-1)}>Cancel</button>
-          <button
-            className="continue-btn"
-            disabled={!isFormValid}
-            onClick={handleSubmit}
-          >
-            Continue
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-};
-
-export default DebtTransferStep3;
+    </DebtSteps>
+  )
+}

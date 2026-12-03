@@ -1,44 +1,23 @@
-import React from 'react';
-import { useNavigate } from 'react-router-dom';
-import { UserIcon, HouseIcon, DocuementTextIcon } from '../../icons/Icon';
-import './StepIndicator.css';
-import { useType } from '../../../hooks/useType';
+import { Link } from 'react-router-dom'
+import { useType } from '../../../hooks/useType'
 
-type StepIndicatorProps = {
-  activeStep: number;
-};
+const STEPS = [
+  { label: 'BVN', path: '/setting' },
+  { label: 'Address', path: '/setting/verify-address' },
+  { label: 'Review', path: '/setting/review-details' },
+]
 
-const StepIndicator: React.FC<StepIndicatorProps> = ({ activeStep }) => {
+export default function StepIndicator({ activeStep }: { activeStep: number }) {
   const { BASE_URL } = useType()
-  const navigate = useNavigate();
-
-  // Define step data with label, icon, and route path
-  const steps = [
-    { label: 'BVN Verification', icon: <UserIcon className="icon-stepindicator" />, path: `${BASE_URL}/setting` },
-    { label: 'Address Verification', icon: <HouseIcon className="icon-stepindicator" />, path: `${BASE_URL}/setting/verify-address` },
-    { label: 'Review and submit', icon: <DocuementTextIcon className="icon-stepindicator" />, path: `${BASE_URL}/setting/review-details` },
-  ];
-
   return (
-    <div className="step-indicator">
-      {steps.map((step, index) => (
-        <div
-          key={index}
-          className={`step ${activeStep === index ? 'active' : ''}`}
-          onClick={() => navigate(step.path)}
-          style={{ cursor: 'pointer' }}
-          role="button"
-          tabIndex={0}
-          onKeyPress={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') navigate(step.path);
-          }}
-        >
-          {step.icon}
-          <p>{step.label}</p>
-        </div>
+    <ol className="g-steps" aria-label={`Step ${activeStep + 1} of ${STEPS.length}`}>
+      {STEPS.map((s, i) => (
+        <li key={s.label} className={i < activeStep ? 'done' : i === activeStep ? 'current' : ''} aria-current={i === activeStep ? 'step' : undefined}>
+          {i < activeStep
+            ? <Link to={`${BASE_URL}${s.path}`} style={{ display: 'contents', color: 'inherit' }}><span className="n">{i + 1}</span><span className="label">{s.label}</span></Link>
+            : <><span className="n">{i + 1}</span><span className="label">{s.label}</span></>}
+        </li>
       ))}
-    </div>
-  );
-};
-
-export default StepIndicator;
+    </ol>
+  )
+}

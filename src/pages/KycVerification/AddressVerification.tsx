@@ -1,115 +1,75 @@
-import React from 'react';
-import StepIndicator from '../../components/Kyc/Navbar/StepIndicator';
-import StepNavigation from '../../components/Kyc/Navbar/StepNavigation';
-import './AddressVerificatio.css'; // ✅ Fixed typo in filename
-import Sidebar from '../../components/Kyc/Sidebar/KycSideCard';
-import { DocumentUpload } from '../../components/icons/Icon'; // ✅ corrected typo
+import { useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { FileUp, FileCheck2 } from 'lucide-react'
+import StepNavigation from '../../components/Kyc/Navbar/StepNavigation'
+import StepIndicator from '../../components/Kyc/Navbar/StepIndicator'
+import KycSideCard from '../../components/Kyc/Sidebar/KycSideCard'
+import { readKyc, writeKyc } from '../../components/Kyc/kyc'
+import { useType } from '../../hooks/useType'
 
-class UploadBox extends React.Component {
-  fileInputRef = React.createRef<HTMLInputElement>();
+const MAX = 5 * 1024 * 1024
 
-  handleClick = () => {
-    if (this.fileInputRef.current) {
-      this.fileInputRef.current.click();
-    }
-  };
+export default function AddressVerification() {
+  const saved = readKyc()
+  const [address, setAddress] = useState(saved.address)
+  const [proofName, setProofName] = useState(saved.proofName)
+  const [over, setOver] = useState(false)
+  const [error, setError] = useState('')
+  const fileRef = useRef<HTMLInputElement>(null)
+  const navigate = useNavigate()
+  const { BASE_URL } = useType()
 
-  handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
-    e.preventDefault();
-    if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
-      const file = e.dataTransfer.files[0];
-      // Optional: Handle file logic
-      console.log('Dropped file:', file);
-    }
-  };
-
-  handleDragOver = (e: React.DragEvent<HTMLDivElement>) => {
-    e.preventDefault();
-  };
-
-  render() {
-    return (
-      <div
-        className="upload-box"
-        onClick={this.handleClick}
-        onDrop={this.handleDrop}
-        onDragOver={this.handleDragOver}
-      >
-        <DocumentUpload className="upload-icon" />
-        <input
-          type="file"
-          accept=".pdf,.jpg,.jpeg,.png"
-          ref={this.fileInputRef}
-          style={{ display: 'none' }}
-        />
-        <p>Click to upload or drag and drop</p>
-        <p>PDF, JPG or PNG (Max. 5MB)</p>
-
-                {/* <div className="file-input-wrapper">
-          <label htmlFor="fileInput">Or choose file manually:</label>
-          <input
-            type="file"
-            id="fileInput"
-            accept=".pdf,.jpg,.jpeg,.png"
-            ref={this.fileInputRef}
-          />
-        </div> */}
-
-      </div>
-       
-       
-
-    );
+  function take(file?: File) {
+    if (!file) return
+    if (file.size > MAX) return setError('That file is over 5 MB. Upload a smaller photo or PDF.')
+    setError('')
+    setProofName(file.name)
   }
-}
 
-const AddressVerification = () => {
+  function next(e: React.FormEvent) {
+    e.preventDefault()
+    if (address.trim().length < 8) return setError('Enter your full home address, including the street and city.')
+    if (!proofName) return setError('Upload a utility bill, bank statement or government ID that shows this address.')
+    writeKyc({ address, proofName })
+    navigate(`${BASE_URL}/setting/review-details`)
+  }
+
   return (
-    <div className="kyc-page">
-      {/* ✅ Top Purple Navigation Bar */}
+    <>
       <StepNavigation />
-
-      <div className="kyc-container">
-        <Sidebar />
-
-        <div className="kyc-content">
-          {/* ✅ Step Indicator (BVN, Address, Review) */}
-          <StepIndicator activeStep={1} />
-
-          {/* ✅ Address Verification Card */}
-          <div className="address-card">
-            <div className="address-verification-card">
-              <p className="address-head">Address Verification</p>
-
-              <p className="address-note">
-                Please provide your current residential address and upload proof of address document.
-                Acceptable documents include utility bills, bank statement or government-issued IDs.
-              </p>
-
-              <form>
-                <label htmlFor="residentialAddress">Residential Address</label>
-                <input
-                  type="text"
-                  id="residentialAddress"
-                  placeholder="Enter your full address"
-                  className="address-input"
-                />
-
-                <label>Upload proof of Address</label>
-                <UploadBox />
-              </form>
-            </div>
-
-            {/* ✅ Navigation Buttons */}
-            <div className="form-buttons">
-              <button className="back-btn">← Back</button>
-              <button className="nexts-btn">Next →</button>
-            </div>
+      <StepIndicator activeStep={1} />
+      <div className="kyc-layout">
+        <form className="kyc-main" onSubmit={next} noValidate>
+          <h2 style={{ fontSize: 'var(--step-2)' }}>Home address</h2>
+          <p style={{ color: 'var(--muted)' }}>Use the address on a recent bill or statement, from the last 3 months.</p>
+          <div className="g-field">
+            <label htmlFor="address">Address</label>
+            <textarea id="address" rows={2} placeholder="12 Admiralty Way, Lekki Phase 1, Lagos" value={address} onChange={e => setAddress(e.target.value)} />
           </div>
-        </div>
+          <div className="g-field">
+            <span className="g-label">Proof of address</span>
+            <div
+              className={`kyc-drop ${over ? 'over' : ''} ${proofName ? 'has-file' : ''}`}
+              role="button" tabIndex={0}
+              onClick={() => fileRef.current?.click()}
+              onKeyDown={e => (e.key === 'Enter' || e.key === ' ') && fileRef.current?.click()}
+              onDragOver={e => { e.preventDefault(); setOver(true) }}
+              onDragLeave={() => setOver(false)}
+              onDrop={e => { e.preventDefault(); setOver(false); take(e.dataTransfer.files?.[0]) }}>
+              {proofName ? <FileCheck2 size={28} /> : <FileUp size={28} />}
+              <strong>{proofName || 'Choose a file or drop it here'}</strong>
+              <span>{proofName ? 'Click to replace' : 'PDF, JPG or PNG, up to 5 MB'}</span>
+            </div>
+            <input ref={fileRef} type="file" accept=".pdf,.jpg,.jpeg,.png" hidden onChange={e => take(e.target.files?.[0])} />
+          </div>
+          {error && <p className="g-error" role="alert">{error}</p>}
+          <div className="g-actions">
+            <button type="button" className="g-btn g-btn--ghost" onClick={() => navigate(`${BASE_URL}/setting`)}>Back</button>
+            <button type="submit" className="g-btn">Continue</button>
+          </div>
+        </form>
+        <KycSideCard />
       </div>
-    </div>
-  );
-};
-
-export default AddressVerification;
+    </>
+  )
+}

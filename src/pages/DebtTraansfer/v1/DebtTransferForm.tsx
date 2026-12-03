@@ -1,247 +1,115 @@
-import React, { useState } from 'react';
-import { CalendarDaysIcon, CameraIcon, LinkIcon, ArrowLeftIcon } from 'lucide-react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import React, { useRef, useState } from 'react'
+import { Navigate, useLocation, useNavigate } from 'react-router-dom'
+import { Camera, Paperclip, FileCheck2 } from 'lucide-react'
+import { useType } from '../../../hooks/useType'
+import { useAuth } from '../../../hooks/useAuth'
+import DebtSteps from '../DebtSteps'
 
-import './DebtTransferForm.css';
-import { useType } from '../../../hooks/useType';
-
-function DebtTransferForm() {
-  const navigate = useNavigate();
+export default function DebtTransferForm() {
+  const navigate = useNavigate()
   const { BASE_URL } = useType()
-  const location = useLocation()
-  const [statementFile, setStatementFile] = useState<File | undefined>(undefined)
-  
+  const { user } = useAuth()
+  const state = useLocation().state as { bankCode?: string; bankName?: string } | null
+  const fileRef = useRef<HTMLInputElement>(null)
+  const cameraRef = useRef<HTMLInputElement>(null)
+  const [file, setFile] = useState<File | undefined>()
+  const [error, setError] = useState('')
+  const [v, setV] = useState({ amount: '', debtSource: '', accountNumber: '', dueDate: '', interestRate: '', description: '' })
 
+  if (!state?.bankCode) return <Navigate to={`${BASE_URL}/debt-transfer`} replace />
 
-  const [formValues, setFormValues] = useState({
-    amount: '',
-    accountNumber: '',
-    dueDate: '',
-    description: '',
-    incentives: '',
-    interestRate: '0',
-    debtSource: ''
-  });
+  const set = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
+    setV(prev => ({ ...prev, [e.target.name]: e.target.value }))
 
- const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
-  const { name, value } = e.target;
-  setFormValues((prev) => ({
-    ...prev,
-    [name]: value,
-  }));
-}; 
+  const limit = user?.creditLimit ?? 0
 
-  const handleDate = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const { name, value } = e.target;
-    setFormValues((prev) => ({
-      ...prev,
-      [name]: value,
-    }));
-  };
-
- const handleContinue = (e: React.MouseEvent<HTMLButtonElement>) => {
-  e.preventDefault();
-  // console.log('Form submitted:', formValues);
-  const formData = {
-    bankCode: location.state.bankCode,
-    bankName: location.state.bankName,
-    statementFile: statementFile as File,
-    ...formValues
+  function handleContinue(e: React.FormEvent) {
+    e.preventDefault()
+    const amount = Number(v.amount)
+    if (!amount) return setError('Enter how much you owe.')
+    if (limit && amount > limit) return setError(`Your credit limit is ₦${limit.toLocaleString('en-NG')}. List a smaller amount.`)
+    if (!v.debtSource) return setError('Choose what kind of debt this is.')
+    if (!v.accountNumber.trim()) return setError('Enter the account or reference number for this debt.')
+    if (!v.dueDate) return setError('Enter the date this debt is due.')
+    if (!file) return setError('Attach a bill or statement so benefactors can check the debt is real.')
+    setError('')
+    navigate(`${BASE_URL}/debt-transfer/incentives`, {
+      state: { formData: { bankCode: state!.bankCode, bankName: state!.bankName, statementFile: file, ...v, interestRate: v.interestRate || '0' } },
+    })
   }
-  console.log(formData)
-  navigate(`${BASE_URL}/debt-transfer/incentives`, {state: {formData: formData}})
-};
-
-  const isFormValid = statementFile? true : false
 
   return (
-    <div className="form-page">
-      {/* Header */}
-      <div className="debt-header">
-        <div className="title-row">
-          <div className="back-buttons" onClick={() => navigate(-1)}>
-            <ArrowLeftIcon className="back-icon" />
-            <span className="back-text">Back</span>
+    <DebtSteps step={2} title="About the debt" sub={`Your debt with ${state.bankName}. Benefactors see these details before they take it on.`}>
+      <form className="dt-form" onSubmit={handleContinue} noValidate>
+        <div className="dt-row">
+          <div className="g-field">
+            <label htmlFor="amount">Amount owed</label>
+            <div className="g-affix g-affix--prefix">
+              <span className="g-affix__prefix">₦</span>
+              <input id="amount" name="amount" inputMode="numeric" placeholder="0" value={v.amount}
+                onChange={e => setV(p => ({ ...p, amount: e.target.value.replace(/\D/g, '') }))} />
+            </div>
+            {limit > 0 && <span className="g-field__hint">Up to ₦{limit.toLocaleString('en-NG')}</span>}
           </div>
-          <div className="title-group">
-            <h2 className="step-title">Transfer your debt</h2>
-            <p className="step-description">Complete the steps to transfer your debts.</p>
+          <div className="g-field">
+            <label htmlFor="debtSource">Type of debt</label>
+            <select id="debtSource" name="debtSource" value={v.debtSource} onChange={set}>
+              <option value="">Choose one</option>
+              <option value="Loan">Loan</option>
+              <option value="Credit card">Credit card</option>
+              <option value="Utility bill">Utility bill</option>
+              <option value="School fees">School fees</option>
+              <option value="Other">Other</option>
+            </select>
           </div>
         </div>
-      </div>
 
-      {/* Progress */}
-      <div className="progress-sections">
-        <p>Step 2/4</p>
-        <div className="progress-bars">
-          <div className="progress-fills" style={{ width: '50%' }} />
+        <div className="g-field">
+          <label htmlFor="accountNumber">Account or reference number</label>
+          <input id="accountNumber" name="accountNumber" placeholder="As shown on your statement" value={v.accountNumber} onChange={set} />
         </div>
-      </div>
 
-      {/* Form Container */}
-      <div className="form-container">
-        <div className="form-box">
-          <div className="form-title">
-            <h3>Debt Details</h3>
-            <p>Select the source of your debt</p>
+        <div className="dt-row">
+          <div className="g-field">
+            <label htmlFor="dueDate">Due date</label>
+            <input id="dueDate" name="dueDate" type="date" value={v.dueDate} onChange={set} />
           </div>
-          <form>
-            {/* Debt Amount */}
-            <div className="form-group">
-              <label htmlFor="debt-amount">Debt Amount</label>
-              <input
-                type="number"
-                id="debt-amount"
-                name="amount"
-                placeholder="Enter amount"
-                value={formValues.amount}
-                onChange={handleInputChange}
-              />
+          <div className="g-field">
+            <label htmlFor="interestRate">Interest rate <span className="g-field__hint">(optional)</span></label>
+            <div className="g-affix">
+              <input id="interestRate" name="interestRate" inputMode="decimal" placeholder="0" value={v.interestRate} onChange={set} />
+              <span className="g-affix__btn" aria-hidden="true">%</span>
             </div>
-
-            {/* Debt Type */}
-            <div className="form-group">
-              <label htmlFor="debt-type">Debt Type</label>
-              <select
-                id="debt-type"
-                name="debtSource"
-                value={formValues.debtSource}
-                onChange={handleInputChange}
-              >
-                <option value="">Select a debt type</option>
-                <option value="loan">Loan</option>
-                <option value="credit-card">Credit Card</option>
-                <option value="utility-bill">Utility Bill</option>
-                <option value="others">Others</option>
-              </select>
-            </div>
-
-            {/* Account / Reference Number */}
-            <div className="form-group">
-              <label htmlFor="account-ref">Account Number</label>
-              <input
-                type="text"
-                id="account-ref"
-                name="accountNumber"
-                placeholder="Enter account or reference number"
-                value={formValues.accountNumber}
-                onChange={handleInputChange}
-              />
-            </div>
-
-            {/* Due Date */}
-            <div className="form-group icon-input">
-              <label htmlFor="due-date">Due Date</label>
-              <CalendarDaysIcon className="icons" />
-              <input
-                type="date"
-                id="due-date"
-                name="dueDate"
-                value={formValues.dueDate}
-                onInput={handleDate}
-              />
-            </div>
-
-            {/* Interest Rate (optional) */}
-            <div className="form-group">
-              <label htmlFor="interest-rate">Interest Rate</label>
-              <input
-                type="number"
-                step="0.01"
-                id="interestRate"
-                name="interestRate"
-                placeholder="0.00"
-                value={formValues.interestRate}
-                onChange={handleInputChange}
-              />
-            </div>
-
-            {/* Attach Bill/Statement */}
-           {/* Attach Bill/Statement */}
-<div className="form-group">
-  <label>Attach Bill/Statement (Required)</label>
-  <div className="upload-controls">
-    <button
-      type="button"
-      id="camera-btn"
-      onClick={() => document.getElementById('camera-input')?.click()}
-    >
-      <CameraIcon /> Camera
-    </button>
-    <button
-      type="button"
-      id="upload-btn"
-      onClick={() => document.getElementById('file-input')?.click()}
-    >
-      <LinkIcon /> Upload
-    </button>
-  </div>
-
-  {/* Hidden input for camera */}
-  <input
-    type="file"
-    accept="image/*"
-    capture="environment"
-    id="camera-input"
-    style={{ display: 'none' }}
-    onChange={(e) => {
-      if (e.target.files?.[0]) {
-        
-        console.log('Camera file selected:', e.target.files[0]);
-      }
-    }}
-  />
-
-  {/* Hidden input for file upload */}
-  <input
-    type="file"
-    id="file-input"
-    style={{ display: 'none' }}
-    onChange={(e) => {
-      if (e.target.files?.[0]) {
-        setStatementFile(e.target.files[0])
-        console.log('Uploaded file:', e.target.files[0]);
-      }
-    }}
-  />
-</div>
-
-            {/* Notes */}
-            <div className="form-group">
-              <label htmlFor="notes">Notes</label>
-              <textarea
-                id="notes"
-                name="description"
-                rows={3}
-                placeholder="Additional details about this debt"
-                value={formValues.description}
-                onChange={handleInputChange}
-              ></textarea>
-            </div>
-
-            {/* Buttons */}
-            <div className="action-buttons">
-              <button
-                type="button"
-                className="cancel-btn"
-                onClick={() => navigate('/')}
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                className="continue-btn"
-                disabled={!isFormValid}
-                onClick={handleContinue}
-              >
-                Continue
-              </button>
-            </div>
-          </form>
+          </div>
         </div>
-      </div>
-    </div>
-  );
+
+        <div className="g-field">
+          <span className="g-label">Bill or statement</span>
+          <div className={`dt-upload ${file ? 'has-file' : ''}`}>
+            {file ? <FileCheck2 size={24} color="var(--secondary-200)" /> : <Paperclip size={22} color="var(--muted)" />}
+            <span className="dt-upload__name">
+              {file ? file.name : 'No file attached'}
+              <span>{file ? `${(file.size / 1024).toFixed(0)} KB` : 'PDF, JPG or PNG, up to 5 MB'}</span>
+            </span>
+            <button type="button" className="g-btn g-btn--ghost g-btn--sm" onClick={() => cameraRef.current?.click()}><Camera size={16} /> Take photo</button>
+            <button type="button" className="g-btn g-btn--ghost g-btn--sm" onClick={() => fileRef.current?.click()}>{file ? 'Replace' : 'Choose file'}</button>
+          </div>
+          <input ref={cameraRef} type="file" accept="image/*" capture="environment" hidden onChange={e => e.target.files?.[0] && setFile(e.target.files[0])} />
+          <input ref={fileRef} type="file" accept=".pdf,.jpg,.jpeg,.png" hidden onChange={e => e.target.files?.[0] && setFile(e.target.files[0])} />
+        </div>
+
+        <div className="g-field">
+          <label htmlFor="description">What’s it for? <span className="g-field__hint">(optional)</span></label>
+          <textarea id="description" name="description" rows={3} placeholder="A sentence or two helps benefactors decide" value={v.description} onChange={set} />
+        </div>
+
+        {error && <p className="g-error" role="alert">{error}</p>}
+
+        <div className="g-actions">
+          <button type="button" className="g-btn g-btn--ghost" onClick={() => navigate(`${BASE_URL}/`)}>Cancel</button>
+          <button type="submit" className="g-btn">Continue</button>
+        </div>
+      </form>
+    </DebtSteps>
+  )
 }
-
-export default DebtTransferForm;

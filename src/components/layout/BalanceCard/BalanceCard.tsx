@@ -1,81 +1,45 @@
-import React, { useEffect, useState } from 'react';
-import { Eye, EyeOff } from 'lucide-react';
-import './BalanceCard.css';
-import { useAuth } from '../../../hooks/useAuth';
-import { getUserDetails } from '../../../services/marketplace';
+import { ReactNode, useState } from 'react'
+import { Copy, Eye, EyeOff, Check } from 'lucide-react'
+import { useAuth } from '../../../hooks/useAuth'
+import { naira } from '../../../services/format'
+import './BalanceCard.css'
 
-const BalanceCard: React.FC = () => {
-  const [showBalance, setShowBalance] = useState(false);
-  const [percent, setPercent] = useState(0)
-  const { user, login, logout } = useAuth()
+/** The account balance drawn as the brand IOU slip; the stub carries `stub`. */
+export default function BalanceCard({ stub }: { stub: ReactNode }) {
+    const [show, setShow] = useState(() => localStorage.getItem('gbese-hide-balance') !== '1')
+    const [copied, setCopied] = useState(false)
+    const { user } = useAuth()
 
-  useEffect(() => {
-        getUserDetails(user?.token)
-            .then(res => {
-                if (res.success) {
-                    const data = res.data
-                    login({token: user?.token, fullname: user?.fullname, ...data})
-                } else if (res.status === 401) {
-                    logout()
-                }
-            })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [showBalance])
-  
-  const toggleBalance = () => {
-    setShowBalance(!showBalance);
-  };
-  
-  // Calculate the clip path for the progress fill based on percentage
-  const getProgressClipStyle = (limit: number) => {
-    // For a semi-circle, 0% is fully hidden and 100% is fully visible
-    // We'll adjust the clip rect based on the percentage
-    const progressValue = user?  user.balance/ limit: 0;
-    const clipX = progressValue * 160; // 160px is the width of our circle
-    
-    return {
-      style: {clip: `rect(0, ${clipX}px, 160px, 0)`},
-      value: clipX
-    };
-  };
-  const style = getProgressClipStyle(user? user.creditLimit: 0).style
-  const clip = getProgressClipStyle(user? user.creditLimit: 0).value
+    function toggle() {
+        localStorage.setItem('gbese-hide-balance', show ? '1' : '0')
+        setShow(!show)
+    }
 
-  useEffect(() => {
-    setPercent((clip/160) * 100)
-  }, [clip])
-  
-  return (
-    <div className="balance-card">
-      <div className="balance-header">
-        <h3>Balance</h3>
-        <button onClick={toggleBalance} className="toggle-balance-btn">
-          {showBalance ? <EyeOff size={18} /> : <Eye size={18} />}
-        </button>
-      </div>
-      
-      <div className="balance-amount">
-        {showBalance ? `₦${user?.balance}` : '••••••••'}
-      </div>
-      
-      <div className="credit-progress">
-        <div className="progress-bar">
-          <div className="progress-fill" style={style}></div>
-        </div>
-        <div className="progress-percentage">{showBalance ? Math.floor(percent) : ''}%</div>
-        <div className="progress-values">
-          <span className="progress-min">{showBalance ? '₦0' : '••'}</span>
-          <span className="progress-max">{showBalance ? `₦${user?.creditLimit}` : '••••'}</span>
-        </div>
-      </div>
-      
-      {/* <div className="credit-limit">Credit Limit : ₦0 of ₦50,000</div> */}
-      
-      <div className="balance-decoration">
-      
-      </div>
-    </div>
-  );
-};
+    function copy() {
+        navigator.clipboard?.writeText(user?.acctNumber ?? '')
+        setCopied(true)
+        setTimeout(() => setCopied(false), 1600)
+    }
 
-export default BalanceCard;
+    return (
+        <section className="g-slip g-slip--brand g-slip--stack balance" aria-label="Your balance">
+            <div className="g-slip__body balance__body">
+                <div className="balance__label">
+                    Available balance
+                    <button className="balance__eye" onClick={toggle} aria-label={show ? 'Hide balance' : 'Show balance'}>
+                        {show ? <EyeOff size={16} /> : <Eye size={16} />}
+                    </button>
+                </div>
+                <p className="g-figure balance__amount">
+                    {show ? <><small>₦</small>{(user?.balance ?? 0).toLocaleString('en-NG')}</> : naira(0, { hide: true })}
+                </p>
+                <button className="balance__acct" onClick={copy}>
+                    Account {user?.acctNumber}
+                    {copied ? <Check size={15} /> : <Copy size={15} />}
+                    <span className="sr-only" aria-live="polite">{copied ? 'Copied' : ''}</span>
+                </button>
+            </div>
+            <div className="g-slip__stub balance__stub">{stub}</div>
+        </section>
+    )
+}

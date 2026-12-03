@@ -1,0 +1,25 @@
+.g-shell {
+    display: grid;
+    grid-template-columns: var(--sidebar-w) minmax(0, 1fr);
+    min-height: 100dvh;
+}
+.g-shell__main { min-width: 0; display: flex; flex-direction: column; border-left: 1px solid var(--line); }
+.g-shell__content {
+    width: 100%;
+    max-width: 1120px;
+    padding: .5rem var(--shell-pad) 4rem;
+}
+.g-shell__content--wide { max-width: 1320px; }
+.g-shell__scrim { display: none; }
+
+@media (max-width: 960px) {
+    .g-shell { grid-template-columns: minmax(0, 1fr); }
+    .g-shell__main { border-left: 0; }
+    .g-shell__scrim {
+        position: fixed; inset: 0; z-index: 40;
+        background: color-mix(in srgb, var(--header-text) 40%, transparent);
+        opacity: 0; pointer-events: none; transition: opacity .2s;
+        display: block;
+    }
+    .g-shell--open .g-shell__scrim { opacity: 1; pointer-events: auto; }
+}

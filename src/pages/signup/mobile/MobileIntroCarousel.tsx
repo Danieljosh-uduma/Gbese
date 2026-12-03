@@ -1,97 +1,55 @@
-import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import {
-  ArrowRightIcon,
-  ArrowLeftIcon,
-  QAIcon,
-  LoanImageOne,
-  InterestIcon,
-} from '../../../components/icons/Icon';
-import './MobileIntro.css';
+import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { Logo } from '../../../components/icons/Icon'
+import './MobileIntro.css'
 
-interface Slide {
-  id: number;
-  Illustration: React.ComponentType<React.SVGProps<SVGSVGElement> & { width?: number }>;
-  heading: string;
-  text: string;
-}
+const slides = [
+  { heading: 'List what you owe', text: 'Add a loan or bill, how much is left and when it’s due. Attach a statement so benefactors can trust it.' },
+  { heading: 'Make it worth their while', text: 'Offer Gbese coins, a cash bonus or a percentage return. Better incentives get picked up faster.' },
+  { heading: 'Someone takes it on', text: 'A benefactor pays the debt off. You both get a record of it, and your rating goes up.' },
+]
 
-const slides: Slide[] = [
-  {
-    id: 1,
-    Illustration: QAIcon,
-    heading: 'Streamline Your Debt, Transfers Effortlessly and Effectively.',
-    text: 'Easily manage debt payments, transfers, and more with Gbese. Enjoy a seamless experience that puts convenience at your fingertips.',
-  },
-  {
-    id: 2,
-    Illustration: LoanImageOne,
-    heading: 'Secure Transaction',
-    text: 'Gbese has bank-level security for all your transactions.',
-  },
-  {
-    id: 3,
-    Illustration: InterestIcon,
-    heading: 'Smart Management & Instant Notifications',
-    text: 'Get alerted immediately about account activities. Intuitive tools to manage your debts efficiently.',
-  },
-];
-
-function MobileIntroCarousel() {
-  const [currentIndex, setCurrentIndex] = useState(0);
-  const navigate = useNavigate();
-
-  const handleNext = () => {
-    if (currentIndex < slides.length - 1) {
-      setCurrentIndex(currentIndex + 1);
-    } else {
-      navigate('/auth/signup');
-    }
-  };
-
-  const handleBack = () => {
-    if (currentIndex > 0) {
-      setCurrentIndex(currentIndex - 1);
-    }
-  };
-
-  const handleSkip = () => {
-    navigate('/auth/signup');
-  };
-
-  const { Illustration, heading, text } = slides[currentIndex];
+export default function MobileIntroCarousel() {
+  const [i, setI] = useState(0)
+  const navigate = useNavigate()
+  const last = i === slides.length - 1
 
   return (
-    <div className="mobile-screen">
-      <button className="skip-btn" onClick={handleSkip}>
-        <span>Skip</span> <ArrowRightIcon />
-      </button>
+    <div className="intro">
+      <div className="intro__top">
+        <Logo type="white" className="intro__logo" />
+        <button className="intro__skip" onClick={() => navigate('/auth/signup')}>Skip</button>
+      </div>
 
-      <div className="carousel-slide">
-        <Illustration className="illustration" width={300} />
-        <div className="illustration-text">
-          <h2>{heading}</h2>
-          <p>{text}</p>
-        </div>
-
-        <div className="dots">
-          {slides.map((_, idx) => (
-            <span key={idx} className={`dot ${idx === currentIndex ? 'active' : ''}`} />
-          ))}
-        </div>
-
-        {currentIndex > 0 && (
-          <div className="backlink-mobile" onClick={handleBack} style={{ cursor: 'pointer' }}>
-            <ArrowLeftIcon /> <span>Back</span>
+      <div className="intro__stage" aria-hidden="true">
+        <div className={`g-slip intro__slip intro__slip--${i}`}>
+          <div className="g-slip__body">
+            <span className="intro__label">I owe</span>
+            <span className="g-figure intro__amount"><small>₦</small>35,000</span>
+            <span className="intro__label">FairMoney loan</span>
           </div>
-        )}
+          <div className="g-slip__stub">
+            <span className="intro__label">Incentive</span>
+            <span className="intro__coins">{i > 0 ? <><span className="g-coin">G</span> 15</> : '—'}</span>
+          </div>
+          {i === 2 && <span className="splash__stamp intro__stamp">Taken on</span>}
+        </div>
+      </div>
 
-        <button className="next-btn" onClick={handleNext}>
-          {currentIndex < slides.length - 1 ? 'Next' : 'Next'}
-        </button>
+      <div className="intro__panel">
+        <ol className="intro__dots" aria-label={`Step ${i + 1} of ${slides.length}`}>
+          {slides.map((_, idx) => <li key={idx} className={idx === i ? 'on' : ''} />)}
+        </ol>
+        <h1>{slides[i].heading}</h1>
+        <p>{slides[i].text}</p>
+        <div className="intro__actions">
+          {i > 0 && <button className="g-btn g-btn--ghost" onClick={() => setI(i - 1)}>Back</button>}
+          <button className="g-btn" onClick={() => (last ? navigate('/auth/signup') : setI(i + 1))}>
+            {last ? 'Create account' : 'Next'}
+          </button>
+        </div>
+        <p className="intro__login">Have an account? <a href="/auth/login" onClick={(e) => { e.preventDefault(); navigate('/auth/login') }}>Log in</a></p>
       </div>
     </div>
-  );
+  )
 }
-
-export default MobileIntroCarousel;

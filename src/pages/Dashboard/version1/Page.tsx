@@ -1,36 +1,55 @@
-import React from 'react';
-import Sidebar from '../../../components/Sidebar/Sidebar';
-import Header from '../../../components/layout/Header/Header';
-import BalanceCard from '../../../components/layout/BalanceCard/BalanceCard';
-import PromoCard from '../../../components/layout/Promo/PromoCard';
-import ActiveDebtsSection from '../../../components/layout/ActiveDebt/ActiveDebtsSection';
-import ActionButtons from '../../../components/layout/Action/ActionButtons';
-import TransactionsTable from '../../../components/layout/Transaction/TransactionTable';
-import '../../../components/layout/styles/MediaQuery.css'
-import './Page.css';
+import { Link } from 'react-router-dom'
+import { Repeat, Wallet, Send, Store } from 'lucide-react'
+import AppShell from '../../../components/layout/AppShell/AppShell'
+import BalanceCard from '../../../components/layout/BalanceCard/BalanceCard'
+import QuickActions from '../../../components/layout/Action/ActionButtons'
+import ActiveDebtsSection from '../../../components/layout/ActiveDebt/ActiveDebtsSection'
+import TxList from '../../../components/layout/TxList/TxList'
+import { useAccountRefresh, useTransactions } from '../../../hooks/useAccount'
+import { useAuth } from '../../../hooks/useAuth'
+import { useType } from '../../../hooks/useType'
+import '../dashboard.css'
 
-const DashboardPage: React.FC = () => {
-    
+export default function DashboardPage() {
+    useAccountRefresh()
+    const { user } = useAuth()
+    const { BASE_URL } = useType()
+    const { data, loading, error } = useTransactions()
+    const limit = user?.creditLimit ?? 0
+
     return (
-    <div className="dashboard-container">
-    <Sidebar />
-    
-    <div className="main-content">
-        <Header />
-        
-        <div className="dashboard-content">
-        <div className="card-row">
-            <BalanceCard />
-            <PromoCard />
-        </div>
-        
-            <ActiveDebtsSection />
-            <ActionButtons />
-            <TransactionsTable /> 
-        </div>
-    </div>
-    </div>
-)//: <Navigate to='/dashboard/v1' />
-};
+        <AppShell>
+            <BalanceCard stub={
+                <>
+                    <span className="stub-group">
+                        <span className="stub-label">Credit limit</span>
+                        <span className="stub-value">₦{limit.toLocaleString('en-NG')}</span>
+                    </span>
+                    <span className="stub-sub">The most you can list at once</span>
+                </>
+            } />
 
-export default DashboardPage;
+            <QuickActions actions={[
+                { to: `${BASE_URL}/debt-transfer`, label: 'Transfer a debt', icon: Repeat, primary: true },
+                { to: `${BASE_URL}/fund-account`, label: 'Add money', icon: Wallet },
+                { to: `${BASE_URL}/send-money`, label: 'Send money', icon: Send },
+                { to: `${BASE_URL}/marketplace`, label: 'Find a benefactor', icon: Store },
+            ]} />
+
+            <div className="dash-grid">
+                <ActiveDebtsSection items={data} loading={loading} />
+
+                <section aria-labelledby="recent-h">
+                    <div className="g-section-head">
+                        <h2 id="recent-h">Recent activity</h2>
+                        <Link className="g-link" to={`${BASE_URL}/history`}>See all</Link>
+                    </div>
+                    {error ? <p className="g-error">{error}</p>
+                        : loading ? <div className="debts-skel" aria-busy="true" />
+                        : data.length === 0 ? <p className="dash-quiet">No transactions yet. Add money to get started.</p>
+                        : <TxList items={data.slice(0, 5)} />}
+                </section>
+            </div>
+        </AppShell>
+    )
+}

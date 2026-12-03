@@ -1,0 +1,21 @@
+.tx-list { display: grid; }
+.tx-list li + li { border-top: 1px solid var(--line); }
+.tx-row {
+    display: flex; align-items: center; gap: .9rem;
+    width: 100%; padding: .8rem .25rem; text-align: left;
+    border-radius: var(--r-sm);
+}
+.tx-row:not(:disabled):hover { background: var(--tint); }
+.tx-row:disabled { cursor: default; }
+.tx-row__main { display: grid; min-width: 0; flex: 1; }
+.tx-row__title { font-weight: 700; color: var(--header-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tx-row__date { font-size: .85rem; color: var(--muted); }
+.tx-row__end { display: grid; justify-items: end; gap: .2rem; }
+
+.tx-icon { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; flex: none; }
+.tx-icon--in { background: var(--teal-tint); color: var(--secondary-200); }
+.tx-icon--out { background: var(--tint-strong); color: var(--primary-200); }
+.tx-icon--debt { background: var(--gold-tint); color: var(--header-text); }
+
+.tx-amount { font-weight: 900; color: var(--header-text); white-space: nowrap; }
+.tx-amount--in { color: var(--secondary-200); }

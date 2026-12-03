@@ -1,6 +1,5 @@
 import { ReactNode } from "react"
-import { Link } from "react-router"
-import './button.css'
+import { Link } from "react-router-dom"
 
 type ButtonProp = {
     children: ReactNode
@@ -12,30 +11,16 @@ type ButtonProp = {
     onClick?: () => void
 }
 
-function LoadingSpinner() {
-    return (
-        <div className="spinner"></div>
-    )
-}
-
-export default function Button(props: ButtonProp) {
-    const { children, url, onClick, type, className, disabled, isLoading } = props
-    const loadingClass = isLoading ? 'loading' : ''
-    const style = `${className} ${loadingClass}`
+export default function Button({ children, url, onClick, type, className = 'g-btn', disabled, isLoading }: ButtonProp) {
+    const cls = `${className} ${isLoading ? 'loading' : ''}`.trim()
+    const content = <>{isLoading && <span className="spinner" aria-hidden="true" />}{isLoading ? <span className="sr-only">Loading</span> : null}{children}</>
 
     if (url) {
-        return (
-            <Link to={url? `/${url}`: '/'}>
-                <button className={style} type={type} onClick={onClick} disabled={disabled}>
-                    {isLoading? <LoadingSpinner /> : children}
-                </button>
-            </Link>
-        )
-    } else {
-        return (
-            <button className={style} type={type} onClick={onClick} disabled={disabled}>
-                {isLoading? <LoadingSpinner /> : children}
-            </button>
-        )
+        return <Link to={`/${url}`} className={cls} onClick={onClick}>{content}</Link>
     }
+    return (
+        <button className={cls} type={type} onClick={onClick} disabled={disabled} aria-busy={isLoading || undefined}>
+            {content}
+        </button>
+    )
 }
