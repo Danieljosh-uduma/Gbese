@@ -1,0 +1,37 @@
+.dt { max-width: 680px; }
+.dt-form { display: grid; gap: 1.25rem; }
+.dt-row { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+@media (max-width: 560px) { .dt-row { grid-template-columns: 1fr; } }
+
+.dt-banks { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: .5rem; max-height: 360px; overflow-y: auto; padding: 2px; }
+.dt-bank {
+    display: flex; align-items: center; gap: .7rem; text-align: left;
+    padding: .75rem .9rem; border-radius: var(--r-sm);
+    border: 1.5px solid var(--line); font-weight: 700; color: var(--header-text);
+}
+.dt-bank:hover { border-color: var(--primary-100); }
+.dt-bank[aria-pressed=true] { border-color: var(--primary-200); background: var(--tint); box-shadow: inset 0 0 0 1px var(--primary-200); }
+.dt-bank .g-avatar { width: 32px; height: 32px; font-size: .75rem; border-radius: 8px; }
+
+.dt-upload {
+    display: flex; align-items: center; gap: 1rem; flex-wrap: wrap;
+    padding: 1rem; border: 1.5px dashed var(--line-strong); border-radius: var(--r-md);
+}
+.dt-upload.has-file { border-style: solid; border-color: var(--secondary-100); background: var(--teal-tint); }
+.dt-upload__name { flex: 1; min-width: 0; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dt-upload__name span { display: block; font-weight: 400; font-size: .85rem; color: var(--muted); }
+
+/* the preview slip on the review step */
+.dt-preview { --stub: 32%; --cut: 64%; margin-bottom: 2rem; }
+.dt-preview .g-slip__body { display: grid; gap: .3rem; padding: 1.5rem 1.6rem; }
+.dt-preview__src { font-weight: 700; color: var(--muted); }
+.dt-preview__amount { font-size: clamp(2.6rem, 7vw, 3.6rem); color: var(--error-text); }
+.dt-preview__meta { font-size: .9rem; color: var(--muted); }
+.dt-preview .g-slip__stub { gap: .4rem; }
+.dt-preview__incentive { font-variation-settings: 'wdth' 75; display: inline-flex; gap: .4rem; align-items: center; font-family: var(--display-font); font-weight: 800; font-size: 1.5rem; color: var(--header-text); }
+.dt-preview__label { font-size: .82rem; font-weight: 700; color: var(--muted); }
+
+.dt-success { display: grid; gap: 1rem; }
+.dt-success__ref { font-family: var(--display-font); font-weight: 700; font-variation-settings: 'wdth' 80; }
+.dt-link { display: flex; gap: .5rem; }
+.dt-link input { flex: 1; min-width: 0; border: 1.5px solid var(--line-strong); border-radius: var(--r-sm); padding: .6rem .8rem; font-size: .9rem; background: var(--tint); }

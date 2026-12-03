@@ -1,143 +1,65 @@
-import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { ArrowLeftIcon, AddIcon, ArrowDownIcon,SearchIcon } from '../../../components/icons/Icon';
-import './DebtSourceStep.css';
-import '../../../components/Sidebar/Sidebar'
-import '../../../components/NavItem/NavItem'
-import { useType } from '../../../hooks/useType';
-import { getBankList } from '../../../services/debtTransfer';
-import { useAuth } from '../../../hooks/useAuth';
-import { Bank } from '../../../types/helpers';
-// const SOURCES = ['Fairmoney', 'Opay', 'Lendsafe', 'Ikedc', 'Quickcredit'];
+import { useEffect, useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { useType } from '../../../hooks/useType'
+import { useAuth } from '../../../hooks/useAuth'
+import { getBankList } from '../../../services/debtTransfer'
+import { Bank } from '../../../types/helpers'
+import { Search } from 'lucide-react'
+import DebtSteps from '../DebtSteps'
 
-const DebtSourceStep: React.FC = () => {
-  const navigate = useNavigate();
+export default function DebtSourceStep() {
+  const navigate = useNavigate()
   const { BASE_URL } = useType()
-  const [selectedSource, setSelectedSource] = useState('');
-  const [bank, setBank] = useState([] as Bank[]);
-  const [bankCode, setBankCode] = useState('')
-  const [showOptions, setShowOptions] = useState(false);
-  const { user } = useAuth()
-  const token = user?.token
+  const { user, logout } = useAuth()
+  const [banks, setBanks] = useState<Bank[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [query, setQuery] = useState('')
+  const [picked, setPicked] = useState<Bank | null>(null)
 
-  const handleContinue = () => {
-    if (selectedSource) {
-      navigate(`${BASE_URL}/debt-transfer/form`, {state: {'bankCode': bankCode, 'bankName': selectedSource}});
-    }
-  };
+  useEffect(() => {
+    getBankList(user?.token)
+      .then(res => {
+        if (res.success) setBanks(res.data)
+        else if (res.status === 401) logout()
+      })
+      .catch(err => setError(err.message))
+      .finally(() => setLoading(false))
+  }, [user?.token, logout])
 
-  function handleClick(e: React.MouseEvent<HTMLInputElement>) {
-    e.stopPropagation();
-    getBankList(token).then(res => {
-      if (res.success) {
-        setBank(res.data)
-      } else if (res.status === 401) {
-        navigate('/auth/login')
-      }
-    })
-    setShowOptions(true);
-  }
-
-  function handleChange(e: React.ChangeEvent<HTMLInputElement>) {
-    setSelectedSource(e.target.value)
-    getBankList(token).then(res => {
-      if (res.success) {
-        setBank(res.data);
-      } else if (res.status === 401) {
-        navigate('/auth/login');
-      }
-    }).then(() => {
-        setBank(prevBank => 
-        prevBank.filter(item => 
-          item.name.toLowerCase().includes(selectedSource.toLowerCase())
-      )
-    );
-    });
-
-    
-  }
+  const shown = useMemo(() => banks.filter(b => b.name.toLowerCase().includes(query.trim().toLowerCase())), [banks, query])
 
   return (
-    <div className="debt-step-container">
-     <div className="debt-header">
-  <div className="title-row">
-    <div className="back-buttons" onClick={() => navigate(-1)}>
-      <ArrowLeftIcon className="back-icon" />
-      <span className="back-text">Back</span>
-    </div>
-    <div className="title-group">
-      <h2 className="step-title">Transfer your debt</h2>
-      <p className="step-description">Complete the steps to transfer your debts.</p>
-    </div>
-  </div>
-</div>
-     
-      <div className="progress-sections">
-        <p>Step 1/4</p>
-        <div className="progress-bars">
-          <div
-            className="progress-fills"
-            style={{ width:'25%' }}
-          />
-        </div>
-      </div>
+    <DebtSteps step={1} title="Who do you owe?" sub="Pick the lender, bank or biller this debt is with.">
+      <div className="dt-form">
+        <label className="g-search">
+          <Search size={18} aria-hidden="true" />
+          <span className="sr-only">Search lenders</span>
+          <input type="search" placeholder="Search banks, lenders and billers" value={query} onChange={e => setQuery(e.target.value)} />
+        </label>
 
-      <div className="form-card">
-        <label className="form-labels">Select the source of your debts</label>
-        <p className="form-subtext">Select the source of your debts</p>
-       
-        <div className="dropdown" onClick={() => setShowOptions(!showOptions)}>
-        <SearchIcon className="search-icon" />
-          <input
-            name="debt-source"
-            placeholder="Select source of debt"
-            value={selectedSource}
-        onChange={handleChange}
-        onClick={handleClick}
-          />
-        <ArrowDownIcon className="dropdown-arrow" />
-        </div>
+        {loading ? <div className="debts-skel" style={{ height: 200 }} aria-busy="true" />
+          : error ? <p className="g-error">{error}</p>
+          : shown.length === 0 ? <p className="g-field__hint">No lender matches “{query}”.</p>
+          : (
+            <div className="dt-banks" role="radiogroup" aria-label="Lender">
+              {shown.map(b => (
+                <button key={b.code} type="button" role="radio" aria-checked={picked?.code === b.code} aria-pressed={picked?.code === b.code}
+                  className="dt-bank" onClick={() => setPicked(b)}>
+                  <span className="g-avatar">{b.name.slice(0, 2).toUpperCase()}</span>{b.name}
+                </button>
+              ))}
+            </div>
+          )}
 
-        {showOptions && (
-          <ul className="dropdown-options">
-            {bank.map((source) => (
-              <li
-                key={source.code}
-                onClick={() => {
-                  setSelectedSource(source.name);
-                  setBankCode(source.code)
-                  setShowOptions(false);
-                }}
-              >
-                {source.name}
-              </li>
-            ))}
-          </ul>
-        )}
-
-        <button
-          className="custom-source-btn" onClick={() => {
-           alert('Unable to do that now!')
-          }}
-        >
-<span className="icon-text"><AddIcon className="add-icon" />
-    Add custom source
-  </span>
-        </button>
-
-        <div className="action-buttons">
-          <button className="cancel-btn" onClick={() => navigate(`${BASE_URL}/`)}>Cancel</button>
-          <button
-            className="continue-btn"
-            disabled={!selectedSource}
-            onClick={handleContinue}
-          >
-            Continue
+        <div className="g-actions">
+          <button className="g-btn g-btn--ghost" onClick={() => navigate(`${BASE_URL}/`)}>Cancel</button>
+          <button className="g-btn" disabled={!picked}
+            onClick={() => navigate(`${BASE_URL}/debt-transfer/form`, { state: { bankCode: picked!.code, bankName: picked!.name } })}>
+            {picked ? `Continue with ${picked.name}` : 'Continue'}
           </button>
         </div>
       </div>
-    </div>
-  );
-};
-
-export default DebtSourceStep;
+    </DebtSteps>
+  )
+}

@@ -1,130 +1,18 @@
-    .balance-card {
-        width: 475px;
-        height: 200px;
-        border-radius: 12px;
-        background-color: black;
-        padding: 1.5rem;
-        box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
-        color: white;
-        position: relative;
-        overflow: hidden;
-    }
-    
-    .balance-header {
-        display: flex;
-        align-items: center;
-        gap: 1rem;
-    }
-    
-    .balance-header h3 {
-        font-weight: 500;
-        color: var(--white-text);
-    }
-    
-    .toggle-balance-btn {
-        background: none;
-        border: none;
-        cursor: pointer;
-        color: #d1d5db;
-    }
-    
-    .toggle-balance-btn:hover {
-        color: white;
-    }
-    
-    .balance-amount {
-        font-size: 1.5rem;
-        font-weight: 700;
-    }
-    
-    
-    .credit-progress {
-        position: relative;
-        width: 160px;
-        height: 80px;
-        margin: 0 auto 1rem;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-    }
-    
-    .progress-bar {
-        position: relative;
-        width: 160px;
-        height: 80px;
-        overflow: hidden;
-    }
-    
-    .progress-bar::before {
-        content: "";
-        position: absolute;
-        top: 0;
-        left: 0;
-        width: 160px;
-        height: 160px;
-        border: 10px solid #D9D9D9;
-        border-bottom-color: transparent;
-        border-radius: 50%;
-        transform: rotate(45deg);
-        box-sizing: border-box;
-    }
-    
-    .progress-fill {
-        position: absolute;
-        top: 0;
-        left: 0;
-        width: 160px;
-        height: 160px;
-        border: 10px solid var(--primary-100);
-        border-bottom-color: transparent;
-        /* border-left-color: transparent; */
-        border-radius: 50%;
-        /* transform: rotate(45deg); */
-        box-sizing: border-box;
-        clip: rect(0, 20px, 160px, 0);
-    }
-    
-    .progress-values {
-        width: 100%;
-        display: flex;
-        justify-content: space-between;
-        position: relative;
-        top: 10px;
-    }
-    
-    .progress-min {
-        font-size: 0.875rem;
-    }
-    
-    .progress-percentage {
-        position: absolute;
-        top: 60px;
-        left: 50%;
-        transform: translateX(-50%);
-        font-size: 1rem;
-        font-weight: 500;
-    }
-    
-    .progress-max {
-        font-size: 0.875rem;
-        margin-left: 20px;
-    }
-    
-    .credit-limit {
-        text-align: center;
-        font-size: 14px;
-        color: var(--white-text);
-        margin-top: 20px;
-    }
-    
-    .balance-decoration {
-        display: none;
-        position: absolute;
-        right: -3rem;
-        bottom: -3rem;
-        height: 10rem;
-        width: 10rem;
-        border-radius: 9999px;
-        background-color: #3b82f6;
-        opacity: 0.3;
-    }
+.balance { --stub: 30%; --notch: 13px; --cut: 66%; min-height: 200px; }
+.balance__body { display: grid; align-content: space-between; gap: 1rem; padding: 1.6rem 1.75rem; }
+.balance__label { display: flex; align-items: center; gap: .5rem; font-weight: 700; color: color-mix(in srgb, var(--white-text) 80%, transparent); }
+.balance__eye { color: inherit; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; }
+.balance__eye:hover { background: color-mix(in srgb, var(--white-text) 14%, transparent); }
+.balance__amount { font-size: clamp(2.8rem, 7vw, 4.6rem); color: var(--white-text); }
+.balance__acct {
+    justify-self: start;
+    display: inline-flex; align-items: center; gap: .5rem;
+    font-size: .92rem; font-weight: 700; color: color-mix(in srgb, var(--white-text) 85%, transparent);
+    padding: .3rem .7rem; margin-left: -.7rem; border-radius: var(--r-pill);
+}
+.balance__acct:hover { background: color-mix(in srgb, var(--white-text) 14%, transparent); }
+.balance__stub { color: var(--white-text); }
+.balance__stub .stub-label { font-size: .85rem; font-weight: 700; color: color-mix(in srgb, var(--white-text) 75%, transparent); }
+.balance__stub .stub-value { font-family: var(--display-font); font-variation-settings: 'wdth' 75; font-weight: 700; font-size: 2rem; line-height: 1; }
+.balance__stub .stub-sub { font-size: .85rem; color: color-mix(in srgb, var(--white-text) 75%, transparent); }
+.balance__stub .stub-group { display: grid; gap: .25rem; }

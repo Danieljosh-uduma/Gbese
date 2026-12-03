@@ -1,37 +1,25 @@
-import Header from "../../components/layout/Header/Header";
-import Sidebar from "../../components/Sidebar/Sidebar";
-import Img from "../../assets/images/icons/profile.svg"
-import { useNavigate } from "react-router";
+import { Link } from "react-router-dom";
 import { useType } from "../../hooks/useType";
+import { useAuth } from "../../hooks/useAuth";
+import "./NotFound.css";
 
 export default function NotFound() {
-    const navigate = useNavigate()
     const { BASE_URL } = useType()
+    const { user } = useAuth()
+    const home = user ? `${user.type === 'benefactor' ? '/dashboard/v2' : '/dashboard/v1'}/` : '/auth/login'
 
     return (
-        <main className="debt-main">
-            <Sidebar />
-
-            <section>
-                <Header />
-                <div className="empty">
-                    <img src={Img} alt="" />
-                    <p className="titlee">
-                        NOT FOUND!!
-                    </p>
-                    <p className="text">
-                        We couldn't find the resource that you are looking for. <br /> try to check back later
-                    </p>
-
-                    <div className="buttons">
-                        
-                        <button className="dashboard-btn" onClick={() => navigate(`${BASE_URL}/`)}>
-                            Return to dashboard
-                        </button>
-                    </div>
+        <main className="nf">
+            <div className="g-slip g-slip--outline nf__slip">
+                <div className="g-slip__body">
+                    <span className="nf__label">Page not found</span>
+                    <span className="g-figure nf__code">404</span>
                 </div>
-            </section>
+                <div className="g-slip__stub"><span className="nf__label">Owed to</span><strong>nobody</strong></div>
+            </div>
+            <h1>This page doesn’t exist</h1>
+            <p>The link may be old, or the page may have moved.</p>
+            <Link className="g-btn" to={BASE_URL && BASE_URL !== '/' ? `${BASE_URL}/` : home}>{user ? 'Go to dashboard' : 'Go to log in'}</Link>
         </main>
     )
-
 }

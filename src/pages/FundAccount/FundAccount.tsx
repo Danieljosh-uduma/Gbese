@@ -1,103 +1,53 @@
-import  { useState } from 'react';
-import './FundAccount.css';
-import Sidebar from '../../components/Sidebar/Sidebar';
-import Header from '../../components/layout/Header/Header';
-import AmountModal from './Modal';
-function FundAccount() {
-  const [selected, setSelected] = useState<string | null>(null);
+import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { Building2, CreditCard, Hash } from 'lucide-react'
+import AppShell from '../../components/layout/AppShell/AppShell'
+import AmountModal from './Modal'
+import './FundAccount.css'
+
+const OPTIONS = [
+  { id: 'bank', title: 'Bank transfer', sub: 'Send to your Gbese account number from any bank app.', fee: 'Free', time: 'Instant', icon: Building2 },
+  { id: 'card', title: 'Debit card', sub: 'Pay with a Visa, Mastercard or Verve card.', fee: '1.5%', time: 'About 3 min', icon: CreditCard },
+  { id: 'ussd', title: 'USSD', sub: 'Dial your bank’s code. No internet needed.', fee: '₦10', time: 'Instant', icon: Hash },
+]
+
+export default function FundAccount() {
+  const [selected, setSelected] = useState<string | null>(null)
   const [showModal, setShowModal] = useState(false)
-  const [amount, setAmount] = useState('')
-
-  const fundingOptions: {
-    id: string;
-    title: string;
-    description: React.ReactNode;
-    fee: string;
-    time: string;
-  }[] = [
-    {
-      id: 'bank',
-      title: 'Bank Transfer',
-      description: (
-        <>Transfer to a virtual bank account. <br /> Usually instant.</>
-      ),
-      fee: 'Free',
-      time: 'Instant',
-    },
-    {
-      id: 'card',
-      title: 'Debit/Credit Card',
-      description: 'Pay with your card',
-      fee: '1.5%',
-      time: '~ 3 minutes',
-    },
-    {
-      id: 'ussd',
-      title: 'USSD',
-      description: (
-        <>Pay via your bank's USSD code<br/>Usually instant.</>
-      ),
-      fee: 'N10',
-      time: 'Instant',
-    },
-  ];
-
-  function handleSelect(id: string) {
-    setSelected(id);
-  }
+  const navigate = useNavigate()
+  const method = OPTIONS.find(o => o.id === selected)
 
   return (
+    <AppShell>
+      <div className="fund">
+        <header className="g-page-head">
+          <h1>Add money</h1>
+          <p>Choose how you want to top up your Gbese balance.</p>
+        </header>
 
-    <div className="container">
-        <Sidebar/>
-        
-        <section className='fund-main'>
-          <Header />
-        <div className="funding-container">
-          
-
-        
-            <h2 className="funding-header">Select Funding Method</h2>
-            <p className="funding-subtext">Choose how you want to add funds.</p>
-            <div className="funding">
-                <div className="funding-options">
-                {fundingOptions.map((option) => (
-                <div
-                    key={option.id}
-                    className={`funding-card ${selected === option.id ? 'selected' : ''}`}
-                    onClick={() => handleSelect(option.id)}
-                    >
-                    <div className="card-icon">NC</div>
-                    <div className="card-info">
-                    <h3>{option.title}</h3>
-                    <p className='card-title'>{option.description}</p>
-                    <div className="card-meta">
-                        <span className='card-fee'><p className="fee">Fee</p> <p className="feee">{option.fee}</p></span>
-                        <span className='card-time'><p className="time">Estimated time</p> <p className="timee">{option.time}</p> </span>
-                    </div>
-                    </div>
-                </div>
-                 ))}
-
-                 
-            </div>
-
-            <div className="button-group">
-            <button className="btn-back">Back</button>
-            <button className="btn-continue" disabled={!selected} onClick={() => setShowModal(true) }>Continue</button>
-            </div>
-            
-            </div>
+        <div className="g-options" role="radiogroup" aria-label="Funding method">
+          {OPTIONS.map(({ id, title, sub, fee, time, icon: Icon }) => (
+            <button key={id} role="radio" aria-checked={selected === id} aria-pressed={selected === id}
+              className="g-option" onClick={() => setSelected(id)}>
+              <span className="g-option__icon"><Icon size={20} /></span>
+              <span>
+                <span className="g-option__title">{title}</span>
+                <span className="g-option__sub">{sub}</span>
+              </span>
+              <span className="g-option__meta">
+                <strong>{fee}</strong>{time}
+              </span>
+            </button>
+          ))}
         </div>
-        </section>
 
-        {showModal &&  <AmountModal isOpen={showModal} setAmount={setAmount} amount={amount}/>}
+        <div className="g-actions" style={{ marginTop: '2rem' }}>
+          <button className="g-btn g-btn--ghost" onClick={() => navigate(-1)}>Back</button>
+          <button className="g-btn" disabled={!selected} onClick={() => setShowModal(true)}>Continue</button>
+        </div>
+      </div>
 
-
-    </div>
-    
-    
-  );
+      {showModal && method && <AmountModal method={method.title} onClose={() => setShowModal(false)} />}
+    </AppShell>
+  )
 }
-
-export default FundAccount;

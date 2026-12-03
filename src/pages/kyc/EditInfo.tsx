@@ -1,73 +1,89 @@
+import { useState } from 'react'
+import { Link } from 'react-router-dom'
+import { KeyRound, Fingerprint, ShieldCheck, Landmark, CreditCard, ChevronRight } from 'lucide-react'
+import { useAuth } from '../../hooks/useAuth'
+import { useType } from '../../hooks/useType'
+import { userType } from '../../types/User'
+import { readKyc } from '../../components/Kyc/kyc'
 import './EditInfo.css'
 
-function EditInfo () {
-    return (
+export default function EditInfo() {
+  const { user, login } = useAuth()
+  const { BASE_URL } = useType()
+  const [name, setName] = useState(user?.fullname ?? '')
+  const [bio, setBio] = useState(() => localStorage.getItem('gbese-biometrics') === '1')
+  const [toast, setToast] = useState('')
+  const kyc = readKyc()
 
-        <div className="profile-container">
-            <div className="main-content">
-            <header className="profile-header">
-             <h2>My Profile</h2>
-         </header>
+  function flash(msg: string) { setToast(msg); setTimeout(() => setToast(''), 2200) }
 
-            <div className="profile-body">
-          <div className="left-section">
-            <h3>Personal Information</h3>
-            <form>
-                <label>First Name </label>
-              <input type="text"/>
+  function save(e: React.FormEvent) {
+    e.preventDefault()
+    if (!name.trim()) return
+    if (user) login({ ...user, fullname: name.trim() } as userType)
+    flash('Changes saved')
+  }
 
-              <label> Last Name</label>
-              <input type="text"/>
+  function toggleBio() {
+    localStorage.setItem('gbese-biometrics', bio ? '0' : '1')
+    setBio(!bio)
+    flash(bio ? 'Biometric login turned off' : 'Biometric login turned on')
+  }
 
-              <label>Email</label>
-              <input type="email"/>
+  const soon = () => flash('This setting isn’t available yet')
 
-              <label>Number</label>
-              <input type="text"/>
+  return (
+    <div className="settings">
+      <header className="g-page-head">
+        <h1>Account settings</h1>
+        <p>Your details, security and linked accounts.</p>
+      </header>
 
-              <label>BVN</label>
-              <input type="text"/>
-            </form>
+      <div className="settings-grid">
+        <form className="g-panel settings-form" onSubmit={save}>
+          <h2>Personal details</h2>
+          <div className="g-field">
+            <label htmlFor="name">Full name</label>
+            <input id="name" value={name} onChange={e => setName(e.target.value)} />
           </div>
+          <div className="g-field">
+            <label htmlFor="acct">Account number</label>
+            <input id="acct" value={user?.acctNumber ?? ''} readOnly disabled />
+          </div>
+          <div className="g-field">
+            <label htmlFor="bvn">BVN</label>
+            <input id="bvn" value={kyc.bvn ? `${kyc.bvn.slice(0, 3)}••••••${kyc.bvn.slice(-2)}` : 'Not added'} readOnly disabled />
+            {!kyc.bvn && <span className="g-field__hint"><Link to={`${BASE_URL}/setting`}>Verify your identity</Link> to add it.</span>}
+          </div>
+          <div className="g-actions">
+            <button className="g-btn" type="submit" disabled={name.trim() === user?.fullname}>Save changes</button>
+          </div>
+        </form>
 
-          <div className="right-section">
-            <div className="account-settings">
-              <h3>Account Settings</h3>
-              <button className="btn">
-                <img src="/src/assets/images/icons/change-pin.svg" alt="Lock Icon" /> <p className="r-text">Change PIN/Password</p> 
-              </button>
-              <div className="toggle-option">
-                <img src="/src/assets/images/icons/biometrics.svg" alt="" />
-                <span className='bio'>Biometrics Login</span>
-                <label className="switch">
-                  <input type="checkbox"  />
-                  <span className="slider round"></span>
+        <div className="settings-side">
+          <section>
+            <h2>Security</h2>
+            <ul className="settings-list">
+              <li><button onClick={soon}><KeyRound size={20} /><span>Change password</span><ChevronRight size={18} /></button></li>
+              <li>
+                <label>
+                  <Fingerprint size={20} /><span>Log in with fingerprint or face</span>
+                  <input type="checkbox" role="switch" className="g-switch" checked={bio} onChange={toggleBio} />
                 </label>
-              </div>
-              <button className="btn">
-                <img src="/src/assets/images/icons/setup.svg" alt="Shield Icon" />  <p className="r-text">Set-Up Two Factor Authentication</p>
-              </button>
-            </div>
-
-            <div className="linked-accounts">
-              <h3>Linked Accounts</h3>
-              <button className="btn">
-                <img src="/src/assets/images/icons/manage.svg" alt="Bank Icon" /> <p className="r-text">Manage Bank Accounts</p>
-              </button>
-              <button className="btn">
-                <img src="/src/assets/images/icons/manage-cards.svg" alt="Card Icon" /> <p className="r-text">Manage Cards</p> 
-              </button>
-            </div>
-          </div>
-          
-        </div>
-
-        <div className="update-section">
-          <button className="update-btn">Update</button>
+              </li>
+              <li><button onClick={soon}><ShieldCheck size={20} /><span>Two-step verification</span><ChevronRight size={18} /></button></li>
+            </ul>
+          </section>
+          <section>
+            <h2>Linked accounts</h2>
+            <ul className="settings-list">
+              <li><button onClick={soon}><Landmark size={20} /><span>Bank accounts</span><ChevronRight size={18} /></button></li>
+              <li><button onClick={soon}><CreditCard size={20} /><span>Cards</span><ChevronRight size={18} /></button></li>
+            </ul>
+          </section>
         </div>
       </div>
-        </div>
-    )
+      {toast && <div className="g-toast" role="status">{toast}</div>}
+    </div>
+  )
 }
-
-export default EditInfo;

@@ -1,18 +1,10 @@
-import Header from "../../components/layout/Header/Header";
-import Sidebar from "../../components/Sidebar/Sidebar";
+import AppShell from "../../components/layout/AppShell/AppShell";
 import TransactionsPage from "./TransactionPage";
 
-
 export default function TransactionHistory() {
-
     return (
-        <main className="debt-main">
-            <Sidebar />
-
-            <section>
-                <Header />
-                <TransactionsPage />
-            </section>
-        </main>
+        <AppShell wide>
+            <TransactionsPage />
+        </AppShell>
     )
 }

@@ -1,49 +1,54 @@
-import Navbar from '../../components/Kyc/Navbar/StepNavigation';
-import SidebarCard from '../../components/Kyc/Sidebar/KycSideCard';
-import StepIndicator from '../../components/Kyc/Navbar/StepIndicator';
-import './BvnVerification.css';
+import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import StepNavigation from '../../components/Kyc/Navbar/StepNavigation'
+import StepIndicator from '../../components/Kyc/Navbar/StepIndicator'
+import KycSideCard from '../../components/Kyc/Sidebar/KycSideCard'
+import { readKyc, writeKyc } from '../../components/Kyc/kyc'
+import { useType } from '../../hooks/useType'
 
-const BVNVerificationForm = () => (
-  <div className="bvn-form">
-    <div className="bvn-form-card">
-      <p className="form-head">BVN Verification</p>
-      <p className="description">
-        Your Bank Verification Number (BVN) is required to verify your identity. This is a unique identifier issued by the Central Bank that links all your bank accounts.
-      </p>
-      <div className="number">BVN Number</div>
-      <input
-        type="text"
-        placeholder="Enter your 11-digit BVN"
-        maxLength={11}
-        className="bvn-input"
-      />
-      <div className="bvn-info-box">
-        <p>Why we need your BVN:</p>
-        <ul>
-          <li>To verify your identity and prevent fraud</li>
-          <li>To comply with financial regulations</li>
-          <li>To enable secure financial transactions</li>
-        </ul>
+export default function BvnVerification() {
+  const [bvn, setBvn] = useState(readKyc().bvn)
+  const [error, setError] = useState('')
+  const navigate = useNavigate()
+  const { BASE_URL } = useType()
+
+  function next(e: React.FormEvent) {
+    e.preventDefault()
+    if (!/^\d{11}$/.test(bvn)) return setError('Your BVN is 11 digits. Dial *565*0# on your registered line to get it.')
+    writeKyc({ bvn })
+    navigate(`${BASE_URL}/setting/verify-address`)
+  }
+
+  return (
+    <>
+      <StepNavigation />
+      <StepIndicator activeStep={0} />
+      <div className="kyc-layout">
+        <form className="kyc-main" onSubmit={next} noValidate>
+          <h2 style={{ fontSize: 'var(--step-2)' }}>Bank Verification Number</h2>
+          <p style={{ color: 'var(--muted)' }}>Your BVN links your bank accounts to you. We use it to confirm your name and date of birth.</p>
+          <div className="g-field">
+            <label htmlFor="bvn">BVN</label>
+            <input id="bvn" inputMode="numeric" maxLength={11} placeholder="11 digits" autoComplete="off"
+              value={bvn} onChange={e => setBvn(e.target.value.replace(/\D/g, ''))} />
+            <span className="g-field__hint">Don’t know it? Dial *565*0# from the phone number linked to your bank.</span>
+          </div>
+          <div className="g-note">
+            <strong>Why we ask</strong>
+            <ul>
+              <li>To confirm you are who you say you are</li>
+              <li>To meet Central Bank of Nigeria rules</li>
+              <li>To keep transfers between users safe</li>
+            </ul>
+          </div>
+          {error && <p className="g-error" role="alert">{error}</p>}
+          <div className="g-actions">
+            <button type="button" className="g-btn g-btn--ghost" onClick={() => navigate(`${BASE_URL}/`)}>Do this later</button>
+            <button type="submit" className="g-btn">Continue</button>
+          </div>
+        </form>
+        <KycSideCard />
       </div>
-    </div>
-    <div className="form-buttons">
-      <button className="back-btn">← Back</button>
-      <button className="nexts-btn">Next →</button>
-    </div>
-  </div>
-);
-
-const BvnVerification = () => (
-  <div className="kyc-page">
-    <Navbar />
-    <div className="kyc-container">
-      <SidebarCard />
-      <div className="kyc-main">
-        <StepIndicator activeStep={0} /> {/* ✅ Pass required prop */}
-        <BVNVerificationForm />
-      </div>
-    </div>
-  </div>
-);
-
-export default BvnVerification;
+    </>
+  )
+}

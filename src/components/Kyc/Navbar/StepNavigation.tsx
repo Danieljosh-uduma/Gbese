@@ -1,11 +1,9 @@
-import './StepNavigation.css';
-
-function Navbar() {
+// Page heading for the identity verification flow.
+export default function StepNavigation() {
   return (
-  <div className="navbar">
-    <h2>Advanced KYC Verification</h2>
-  </div>
-  );
-};
-
-export default Navbar;
+    <header className="g-page-head">
+      <h1>Verify your identity</h1>
+      <p>Verified accounts can list larger debts and get picked up faster. It takes about 3 minutes.</p>
+    </header>
+  )
+}

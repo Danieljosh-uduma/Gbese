@@ -1,0 +1,10 @@
+.debts { display: grid; gap: .9rem; }
+.debt { --stub: 28%; --notch: 10px; --cut: 70%; }
+.debt__body { display: grid; gap: .2rem; padding: 1.1rem 1.25rem; }
+.debt__source { font-weight: 700; color: var(--body-text); font-size: .92rem; }
+.debt__amount { font-size: 2.2rem; color: var(--error-text); }
+.debt__meta { font-size: .85rem; color: var(--muted); }
+.debt__stub { align-items: flex-start; gap: .5rem; padding-left: 1.1rem; padding-right: 1.1rem; }
+.debt__incentive { display: inline-flex; align-items: center; gap: .35rem; font-weight: 900; color: var(--header-text); }
+.debts-skel { height: 120px; border-radius: var(--r-md); background: linear-gradient(90deg, var(--tint), var(--tint-strong), var(--tint)); background-size: 200% 100%; animation: skel 1.2s linear infinite; }
+@keyframes skel { to { background-position: -200% 0; } }

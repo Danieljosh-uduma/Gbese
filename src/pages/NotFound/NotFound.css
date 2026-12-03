@@ -1,0 +1,8 @@
+.nf { min-height: 80dvh; display: grid; place-content: center; justify-items: start; gap: 1rem; padding: 2rem; max-width: 520px; margin: 0 auto; }
+.nf__slip { --stub: 34%; width: 100%; transform: rotate(-2deg); margin-bottom: 1rem; }
+.nf__slip .g-slip__body { display: grid; gap: .2rem; }
+.nf__label { font-size: .85rem; font-weight: 700; color: var(--muted); }
+.nf__code { font-size: 4.5rem; color: var(--primary-200); }
+.nf__slip strong { font-variation-settings: 'wdth' 75; font-family: var(--display-font); font-size: 1.5rem; color: var(--header-text); }
+.nf h1 { font-size: var(--step-3); }
+.nf p { color: var(--muted); }

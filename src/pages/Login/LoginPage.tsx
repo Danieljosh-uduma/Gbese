@@ -1,14 +1,18 @@
-// src/pages/LoginPage.tsx
 import { useState } from 'react'
-import './LoginPage.css'
-import { FaRegEye, FaRegEyeSlash } from 'react-icons/fa'
-import { Logo, InterestIcon,Frame1, ArrowLeftIcon } from '../../components/icons/Icon'
+import { Link, useNavigate } from 'react-router-dom'
+import { Eye, EyeOff } from 'lucide-react'
 import Button from '../../components/common/button/Button'
-import { useNavigate } from 'react-router-dom'
+import AuthLayout from '../../components/auth/AuthLayout'
+import { Logo } from '../../components/icons/Icon'
 import { loginUser } from '../../services/Auth'
-import InputField from '../../components/Input/Input'
 import { filterDetail, validateEmail } from '../../services/utils'
 import { useAuth } from '../../hooks/useAuth'
+import { MOCK_ENABLED, DEMO_PASSWORD } from '../../mock'
+
+const DEMO_ACCOUNTS = [
+  { email: 'ada@gbese.test', label: 'Ada, beneficiary' },
+  { email: 'tunde@gbese.test', label: 'Tunde, benefactor' },
+]
 
 function LoginPage() {
   const [email, setEmail] = useState('')
@@ -19,142 +23,91 @@ function LoginPage() {
   const navigate = useNavigate()
   const { login } = useAuth()
 
-  function togglePasswordVisibility() {
-    setShowPassword(!showPassword);
-  }
-
   function handleLogin(e: React.FormEvent) {
     e.preventDefault()
-    
-    setIsLoading(true)
     setError('')
 
-    // check if field are empty
     if (email.trim() === '' || password.trim() === '') {
-      setError('Please fill in all fields')
-      setIsLoading(false)
+      setError('Enter your email and password to log in.')
       return
-
-    } else {
-      if (!validateEmail(email)) {
-        setError('Please enter a valid email address')
-        setIsLoading(false)
-        return
-
-      } else {
-        // send request to login user
-        loginUser(email, password)
-          .then((res) => {
-            setIsLoading(false)
-            setError('')
-
-            // Check if the response is successful
-            if (res.success) {
-              login(filterDetail(res))
-              navigate('/dashboard/v1')
-            } else {
-              setError(res.message)
-            }
-          })
-          .catch((err) => {
-            setIsLoading(false)
-            setError(err.message)
-            setEmail('')
-            setPassword('')
-          })
-      }
     }
+    if (!validateEmail(email)) {
+      setError('That email address doesn’t look right. Check it and try again.')
+      return
+    }
+
+    setIsLoading(true)
+    loginUser(email, password)
+      .then((res) => {
+        setIsLoading(false)
+        if (res.success) {
+          const user = filterDetail(res)
+          login(user)
+          navigate(user.type === 'benefactor' ? '/dashboard/v2' : '/dashboard/v1')
+        } else {
+          setError('Email or password is incorrect.')
+        }
+      })
+      .catch((err) => {
+        setIsLoading(false)
+        setError(err.message)
+      })
   }
 
-
   return (
-    <div className="login-wrapper">
-      <div className="login-left">
-        <div className="left-content">
-          <InterestIcon className="illustration" width={300} />
-
-          <div className="left-text">
-            <h2>
-              <span className="txt-span">Smart Management</span> & Instant Notifications
-            </h2>
-            <p>
-              Get alerted immediately about account activities, anytime. Intuitive tools to manage your debts efficiently.
-            </p>
-          </div>
-
-          <div className="left-logo">
-            <Logo type="white" className="logo" />
-          </div>
-        </div>
-      </div>
-
-      <div className="login-container">
-        <div className="backlink" onClick={() => navigate('/auth/signup')} style={{ cursor: 'pointer' }}>
-          <ArrowLeftIcon /> <span>Back</span>
-        </div>
-
-        <div className="login-card">
+    <AuthLayout>
+      <form onSubmit={handleLogin} className="auth__form" noValidate>
+        <header>
+          <Logo className="auth__mobile-logo" />
           <h1>Log in</h1>
+          <p>Welcome back. Pick up where you left off.</p>
+        </header>
 
-          <div className="avatar-login">
-            <Frame1 className="avatar-img" />
-          </div>
-
-          <h2>Welcome back</h2>
-
-          <form onSubmit={handleLogin} className="form-fields">
-            <div className="input-group">
-              <label htmlFor="email"></label>
-              <InputField
-              label="Email"
-                name="email"
-                type="email"
-                placeholder="Enter your email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-              />
-            </div>
-
-            <div className="input-group password-group">
-              <label htmlFor="password">Your Password</label>
-              <div className="password-wrapper">
-              <input
-                type={showPassword ? 'text' : 'password'}
-                placeholder="Enter 6-digit Password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="input-field"
-              />
-                <button type="button" onClick={togglePasswordVisibility} className="toggle-password">
-                  {showPassword ? <FaRegEyeSlash /> : <FaRegEye />}
-                
+        {MOCK_ENABLED && (
+          <div className="auth__demo">
+            <span><strong>Demo mode.</strong> Use a test account (password {DEMO_PASSWORD}):</span>
+            <div className="auth__demo-accounts">
+              {DEMO_ACCOUNTS.map(a => (
+                <button type="button" key={a.email} onClick={() => { setEmail(a.email); setPassword(DEMO_PASSWORD); setError('') }}>
+                  {a.label}
                 </button>
-                </div>
-            
-              <div className="forgot-password">
-                <a href="/forgot-password">Forgot Password?</a>
-              </div>
+              ))}
             </div>
-            {error && <p className="error1">{error}</p>}
-            <Button 
-            className='continue-button large-btn' 
-            isLoading={isLoading}
-            disabled={isLoading}>
-              Log In
-          </Button>
-            </form>
+          </div>
+        )}
 
-            <p className="signup-text">
-              Don’t have an account? <a href="/auth/signup">Sign Up</a>
-            </p>
+        <div className="g-field">
+          <label htmlFor="email">Email</label>
+          <input id="email" type="email" autoComplete="email" placeholder="you@example.com"
+            value={email} onChange={(e) => setEmail(e.target.value)} />
+        </div>
 
-            <div className="footer-links">
-              <a href="/privacy">Privacy</a> <a href="/terms">Terms</a>
-            </div>
+        <div className="g-field">
+          <label htmlFor="password">Password</label>
+          <div className="g-affix">
+            <input id="password" type={showPassword ? 'text' : 'password'} autoComplete="current-password"
+              placeholder="Your password" value={password} onChange={(e) => setPassword(e.target.value)} />
+            <button type="button" className="g-affix__btn" onClick={() => setShowPassword(s => !s)}
+              aria-label={showPassword ? 'Hide password' : 'Show password'}>
+              {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+            </button>
           </div>
         </div>
-      </div>
-  );
+
+        {error && <p className="g-error" role="alert">{error}</p>}
+
+        <Button className="g-btn g-btn--block" type="submit" isLoading={isLoading} disabled={isLoading}>
+          Log in
+        </Button>
+
+        <p className="auth__alt">New to Gbese? <Link to="/auth/signup">Create an account</Link></p>
+      </form>
+
+      <footer className="auth__legal">
+        <a href="#">Privacy</a><a href="#">Terms</a>
+      </footer>
+    </AuthLayout>
+  )
 }
 
-export default LoginPage;
+export default LoginPage

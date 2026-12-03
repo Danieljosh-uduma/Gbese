@@ -1,175 +1,125 @@
-import { useState, useRef, useEffect, ChangeEvent, KeyboardEvent } from 'react';
-import { useLocation, useNavigate  } from 'react-router-dom';
-import { verifyOTP } from '../../../services/Auth';
-import Button from '../../../components/common/button/Button';
-import './otp.css';
-import { Logo } from '../../../components/icons/Icon';
+import { useState, useRef, useEffect, ChangeEvent, KeyboardEvent } from 'react'
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
+import { ArrowLeft } from 'lucide-react'
+import { verifyOTP } from '../../../services/Auth'
+import Button from '../../../components/common/button/Button'
+import AuthLayout from '../../../components/auth/AuthLayout'
+import { MOCK_ENABLED, DEMO_OTP } from '../../../mock'
+import './otp.css'
 
-const Otp = () => {
-  const [otp, setOtp] = useState<string[]>(new Array(5).fill(''));
-  const [timer, setTimer] = useState<number>(120); // countdown in seconds
-  const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState<string>('');
-  const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
-  const key = useLocation().state.key;
-  const navigate = useNavigate();
+const LENGTH = 5
 
+export default function Otp() {
+  const [otp, setOtp] = useState<string[]>(new Array(LENGTH).fill(''))
+  const [timer, setTimer] = useState(120)
+  const [isLoading, setIsLoading] = useState(false)
+  const [error, setError] = useState('')
+  const inputRefs = useRef<(HTMLInputElement | null)[]>([])
+  const state = useLocation().state as { key?: string; phone?: string } | null
+  const navigate = useNavigate()
+
+  useEffect(() => { inputRefs.current[0]?.focus() }, [])
 
   useEffect(() => {
-  inputRefs.current[0]?.focus();
-  }, []);
+    if (timer === 0) return
+    const id = setInterval(() => setTimer(t => (t > 0 ? t - 1 : 0)), 1000)
+    return () => clearInterval(id)
+  }, [timer])
 
+  if (!state?.key) return <Navigate to="/auth/signup" replace />
+  const key = state.key
 
-  // Countdown timer
-  useEffect(() => {
-    if (timer === 0) return;
-
-    const interval = setInterval(() => {
-      setTimer((prev) => (prev > 0 ? prev - 1 : 0));
-    }, 1000);
-
-    return () => clearInterval(interval);
-    }, [timer]);
-
-  const handleChange = (element: HTMLInputElement, index: number) => {
-    const value = element.value.replace(/\D/, '');
-    if (!value) return;
-
-    const newOtp = [...otp];
-    newOtp[index] = value;
-    setOtp(newOtp);
-    setError(''); // Clear error on change
-
-    if (index < otp.length - 1) {
-      inputRefs.current[index + 1]?.focus();
-    }
-  };
+  function handleChange(element: HTMLInputElement, index: number) {
+    const value = element.value.replace(/\D/g, '').slice(-1)
+    if (!value) return
+    const next = [...otp]
+    next[index] = value
+    setOtp(next)
+    setError('')
+    if (index < LENGTH - 1) inputRefs.current[index + 1]?.focus()
+  }
 
   function handleKeyDown(e: KeyboardEvent<HTMLInputElement>, index: number) {
     if (e.key === 'Backspace') {
       if (otp[index]) {
-        const newOtp = [...otp];
-        newOtp[index] = '';
-        setOtp(newOtp);
+        const next = [...otp]; next[index] = ''; setOtp(next)
       } else if (index > 0) {
-        inputRefs.current[index - 1]?.focus();
+        inputRefs.current[index - 1]?.focus()
       }
     }
-  };
+    if (e.key === 'ArrowLeft' && index > 0) inputRefs.current[index - 1]?.focus()
+    if (e.key === 'ArrowRight' && index < LENGTH - 1) inputRefs.current[index + 1]?.focus()
+  }
 
-  const handlePaste = (e: React.ClipboardEvent<HTMLDivElement>) => {
-    e.preventDefault();
-    const pasted = e.clipboardData.getData('text').slice(0, 5).split('');
-    const newOtp = [...otp];
+  function handlePaste(e: React.ClipboardEvent<HTMLDivElement>) {
+    e.preventDefault()
+    const digits = e.clipboardData.getData('text').replace(/\D/g, '').slice(0, LENGTH).split('')
+    const next = [...otp]
+    digits.forEach((d, i) => { next[i] = d })
+    setOtp(next)
+    inputRefs.current[Math.min(digits.length, LENGTH - 1)]?.focus()
+  }
 
-    pasted.forEach((char, i) => {
-      if (i < 5 && /\d/.test(char)) {
-        newOtp[i] = char;
-        const input = inputRefs.current[i];
-        if (input) input.value = char;
-      }
-    });
-
-    setOtp(newOtp);
-    inputRefs.current[pasted.length - 1]?.focus();
-  };
-
-  const handleSubmit = () => {
-    const code = otp.join('');
-    setIsLoading(true);
-    setError('');
-    
+  function handleSubmit(e: React.FormEvent) {
+    e.preventDefault()
+    const code = otp.join('')
+    if (code.length < LENGTH) { setError(`Enter all ${LENGTH} digits of the code.`); return }
+    setIsLoading(true)
+    setError('')
     verifyOTP(key, code)
       .then(res => {
         setIsLoading(false)
-
-        if (res.success) {
-          navigate('/auth/signup/completeprofile', { state: { key: res.key}})
-        } else {
-          setError(res.message);
-        }
+        if (res.success) navigate('/auth/signup/completeprofile', { state: { key: res.key } })
+        else setError(res.message)
       })
-      .catch( () => {
+      .catch(() => {
         setIsLoading(false)
-        setError('Invalid OTP. Please try again.',);
+        setError('That code is incorrect. Check the text message and try again.')
       })
-  };
+  }
 
-  const handleResend = () => {
-    if (timer === 0) {
-      // Call resend API here
-      setOtp(new Array(5).fill(''));
-      setTimer(120);
-      inputRefs.current[0]?.focus();
-    }
-  };
+  function handleResend() {
+    if (timer > 0) return
+    setOtp(new Array(LENGTH).fill(''))
+    setTimer(120)
+    inputRefs.current[0]?.focus()
+  }
 
-  // Format timer into MM:SS
-  const formatTime = (sec: number): string => {
-    const m = Math.floor(sec / 60)
-      .toString()
-      .padStart(1, '0');
-    const s = (sec % 60).toString().padStart(2, '0');
-    return `${m}:${s}`;
-  };
-
+  const mmss = `${Math.floor(timer / 60)}:${String(timer % 60).padStart(2, '0')}`
 
   return (
-    <div className="otp-container">
-      <div className="otp-logo">
-        <Logo />
-      </div>
+    <AuthLayout headline="One step closer." sub="We use your phone number to keep your account and every transfer tied to you.">
+      <form className="auth__form" onSubmit={handleSubmit} noValidate>
+        <Link to="/auth/signup" className="g-back"><ArrowLeft size={18} /> Change number</Link>
+        <header>
+          <h1>Enter the code</h1>
+          <p>We sent a {LENGTH}-digit code to <strong>{state.phone ?? 'your phone'}</strong>.</p>
+        </header>
 
-      <div className="otp-heading">
-        <h1>Verify your Number</h1>
-        <p>We have sent a 5-digit code to your phone number</p>
-      </div>
+        {MOCK_ENABLED && <p className="auth__demo"><span><strong>Demo mode.</strong> Your code is {DEMO_OTP}.</span></p>}
 
-      <div className="otp-area" onPaste={handlePaste}>
-        {otp.map((value, index) => (
-          <input
-            key={index}
-            type="text"
-            inputMode="numeric"
-            pattern="[0-9]*"
-            maxLength={1}
-            value={value}
-            title='Enter the OTP code'
-            onChange={(e: ChangeEvent<HTMLInputElement>) =>
-              handleChange(e.target, index)
-            }
-            onKeyDown={(e) => handleKeyDown(e, index)}
-            ref={(el) => {
-              inputRefs.current[index] = el;
-            }}
-          />
-        ))}
-      </div>
-      {error && (
-      <p className="otp-error">
-        {error}
-      </p> )}
+        <div className="otp" onPaste={handlePaste} role="group" aria-label="Verification code">
+          {otp.map((value, i) => (
+            <input key={i} type="text" inputMode="numeric" autoComplete={i === 0 ? 'one-time-code' : 'off'}
+              maxLength={1} value={value} className={value ? 'filled' : ''} aria-label={`Digit ${i + 1}`}
+              onChange={(e: ChangeEvent<HTMLInputElement>) => handleChange(e.target, i)}
+              onKeyDown={(e) => handleKeyDown(e, i)}
+              ref={(el) => { inputRefs.current[i] = el }} />
+          ))}
+        </div>
 
+        {error && <p className="g-error" role="alert">{error}</p>}
 
-      <p className="otp-countdown">
-        Code Expires in <span className='span'>{formatTime(timer)}</span>
-      </p>
-
-      <div className="otp-btn-div">
-        <Button className="otp-verify" onClick={handleSubmit} isLoading={isLoading} disabled={isLoading}>
-          Verify
+        <Button className="g-btn g-btn--block" type="submit" isLoading={isLoading} disabled={isLoading}>
+          Verify number
         </Button>
-      </div>
 
-      <p
-        className="otp-resend"
-        style={{ cursor: timer === 0 ? 'pointer' : 'not-allowed', opacity: timer === 0 ? 1 : 0.5 }}
-        onClick={handleResend}
-      >
-        Resend the code
-      </p>
-    </div>
-  );
-};
-
-export default Otp;
+        <p className="auth__alt">
+          {timer > 0
+            ? <>You can request a new code in <strong>{mmss}</strong></>
+            : <>Didn’t get it? <button type="button" onClick={handleResend}>Send a new code</button></>}
+        </p>
+      </form>
+    </AuthLayout>
+  )
+}

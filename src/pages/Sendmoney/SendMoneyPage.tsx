@@ -1,491 +1,167 @@
-import { useState, useEffect } from 'react';
-import {Contact }from '../../types/sendmoney';
-import { PaymentMethod } from '../../types/sendmoney';
-import '../../pages/Sendmoney/SendMoneyPage.css';
-import '../../pages/Sendmoney/Mediaquery.css';
-import { getBankList, sendMoneyInternal } from '../../services/debtTransfer';
-import { useAuth } from '../../hooks/useAuth';
-import { useNavigate } from 'react-router';
+import { useState } from 'react'
+import { Link } from 'react-router-dom'
+import { X } from 'lucide-react'
+import { sendMoneyInternal } from '../../services/debtTransfer'
+import { useAuth } from '../../hooks/useAuth'
+import { useType } from '../../hooks/useType'
+import { userType } from '../../types/User'
+import Button from '../../components/common/button/Button'
+import { MOCK_ENABLED } from '../../mock'
+import './SendMoneyPage.css'
 
+type Receipt = { to: string; date: string; amount: string; reference: string; fee: string; total: string }
 
-const allContacts = [
-    { id: '1', name: 'Gladys', image: '/src/assets/images/images/recent users avatar/Send Money/Ellipse 1.png', phoneNumber: '07012345678' },
-    { id: '2', name: 'Chuka', image: '/src/assets/images/images/recent users avatar/Send Money/Ellipse 2.png', phoneNumber: '07023456789' },
-    { id: '3', name: 'Marylane', image: '/src/assets/images/images/recent users avatar/Send Money/Ellipse 3.png', phoneNumber: '07034567890' },
-    { id: '4', name: 'Chukwuka', image: '/src/assets/images/images/recent users avatar/Send Money/Ellipse 4.png', phoneNumber: '07045678901' },
-    { id: '5', name: 'Maria', image: '/src/assets/images/images/recent users avatar/Send Money/Ellipse 5.png', phoneNumber: '07056789012' },
-    { id: '6', name: 'Promise', image: '/src/assets/images/images/recent users avatar/Send Money/Ellipse 6.png', phoneNumber: '07067890123' },
-    { id: '7', name: 'Sarah', image: '/src/assets/images/images/recent users avatar/Send Money/Ellipse 7.png', phoneNumber: '07078901234' },
-    { id: '8', name: 'John', image: '/src/assets/images/images/recent users avatar/Send Money/Ellipse 8.png', phoneNumber: '07089012345' },
-    { id: '9', name: 'Martin', image: '/src/assets/images/images/recent users avatar/Send Money/Ellipse 9.png', phoneNumber: '07090123456' },
-    { id: '10', name: 'Jude', image: '/src/assets/images/images/recent users avatar/Send Money/Ellipse 10.png', phoneNumber: '07001234567' },
-    { id: '11', name: 'Loveth', image: '/src/assets/images/images/recent users avatar/Send Money/Ellipse 11.png', phoneNumber: '07112345678' },
-];
+const DEMO_RECIPIENTS = [
+    { name: 'Ada Okafor', acct: '2034567810' },
+    { name: 'Tunde Bakare', acct: '2045678921' },
+]
 
 export default function SendMoney() {
-    // Form state
-    const [viewMode, setViewMode] = useState<'internal' | 'external'>('internal');
-    const [searchQuery, setSearchQuery] = useState('');
-    const [accountNumber, setAccountNumber] = useState('');
-    const [selectedBank, setSelectedBank] = useState('');
-    const [amount, setAmount] = useState('');
-    const [currency, setCurrency] = useState('₦');
-    const [note, setNote] = useState('');
-    const { user, logout } = useAuth()
+    const [mode, setMode] = useState<'gbese' | 'bank'>('gbese')
+    const [accountNumber, setAccountNumber] = useState('')
+    const [amount, setAmount] = useState('')
+    const [note, setNote] = useState('')
+    const [error, setError] = useState('')
+    const [reviewing, setReviewing] = useState(false)
+    const [sending, setSending] = useState(false)
+    const [receipt, setReceipt] = useState<Receipt | null>(null)
+    const { user, login, logout } = useAuth()
+    const { BASE_URL } = useType()
 
-    // Transaction flow state
-    const [showConfirmation, setShowConfirmation] = useState(false);
-    const [showSuccess, setShowSuccess] = useState(false);
-    // Payment methods state
-    const [paymentMethods, setPaymentMethods] = useState<PaymentMethod[]>([
-        { type: 'card', lastFour: '4567', selected: true },
-        { type: 'bank', lastFour: '8901', selected: false }
-    ]);
+    const value = Number(amount) || 0
+    const balance = user?.balance ?? 0
 
-    const [showNewCardForm, setShowNewCardForm] = useState(false);
-    const [showNewBankForm, setShowNewBankForm] = useState(false);
-
-    // Contacts state
-    const [filteredContacts, setFilteredContacts] = useState<Contact[]>([]);
-    
-
-    // Filter contacts based on search query
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const [data, setData] = useState({} as any)
-    useEffect(() => {
-            if (!searchQuery) {
-            setFilteredContacts(allContacts);
-        } else {
-            const filtered = allContacts.filter(contact => 
-                contact.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                contact.phoneNumber.includes(searchQuery)
-            );
-            setFilteredContacts(filtered);
-        }
-    }, [searchQuery, allContacts]);
-
-    // Toggle view mode function
-    const toggleViewMode = (mode: 'internal' | 'external') => {
-        setViewMode(mode);
-    };
-
-    // Payment method selection
-    const selectPaymentMethod = (type: 'card' | 'bank', lastFour: string) => {
-    const updatedMethods = paymentMethods.map(method => ({
-            ...method,
-            selected: method.type === type && method.lastFour === lastFour
-        }));
-        setPaymentMethods(updatedMethods);
-    };
-
-    // Form submission handling
-    const handleContinue = () => {
-      setShowConfirmation(true);
-    };
-
-const handleConfirm = () => {
-            console.log(data)
-
-    sendMoneyInternal(user?.token, accountNumber, amount).then(res => {
-        if (res.success) {
-            setShowConfirmation(false);
-            setShowSuccess(true);
-            setData(res.data)
-        } else if (res.status === 401) {
-            logout()
-        }
-    })
-    // 
-};
-
-const handleFinish = () => {
-    setShowSuccess(false);
-    resetForm();
-};
-
-const handleSendAnother = () => {
-    setShowSuccess(false);
-    resetForm();
-};
-
-const handleGoBack = () => {
-    setShowConfirmation(false);
-};
-
-// Reset form function
-const resetForm = () => {
-    setAccountNumber('');
-    setSelectedBank('');
-    setAmount('');
-    setNote('');
-    setSearchQuery('');
-};
-
-// Calculate totals
-const amountValue = parseFloat(amount) || 0;
-const fee = paymentMethods.find(m => m.selected)?.type === 'bank' ? amountValue * 0.015 : 0;
-const total = amountValue + fee;
-const date = new Date(Date.now())
-const monthNames = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-const formattedDate = `${monthNames[date.getMonth()]} ${date.getDate()}, ${date.getFullYear()}`;
-
-const navigate = useNavigate()
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const [bank, setBank] = useState({} as any)
-
-function handleClick(e: React.MouseEvent<HTMLSelectElement>) {
-    e.stopPropagation();
-    getBankList(user?.token).then(res => {
-      if (res.success) {
-        setBank(res.data)
-      } else if (res.status === 401) {
-        navigate('/auth/login')
-      }
-    })
-  }
-
-  function handleChange(e: React.ChangeEvent<HTMLSelectElement>) {
-      setSelectedBank(e.target.value)
-      getBankList(user?.token).then(res => {
-        if (res.success) {
-          setBank(res.data);
-        } else if (res.status === 401) {
-          navigate('/auth/login');
-        }
-      }).then(() => {
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          setBank((prevBank: any[]) => 
-          prevBank.filter((item: { name: string; }) => 
-            item.name.toLowerCase().includes(selectedBank.toLowerCase())
-        )
-      );
-      });
-  
-      
+    function review(e: React.FormEvent) {
+        e.preventDefault()
+        if (!/^\d{10}$/.test(accountNumber)) return setError('Enter the 10-digit Gbese account number.')
+        if (accountNumber === user?.acctNumber) return setError('That’s your own account number.')
+        if (value <= 0) return setError('Enter an amount to send.')
+        if (value > balance) return setError(`You have ₦${balance.toLocaleString('en-NG')} available. Enter a smaller amount or add money first.`)
+        setError('')
+        setReviewing(true)
     }
 
-return (
-<div className="send-money-container">
-{showConfirmation ? (
-    <div className="confirmation-modal">
-    <h2 className="modal-title">Review Transaction</h2>
-    <p className="modal-subtitle">Please review your payment details</p>
-    
-    <div className="transaction-details">
-        <div className="transaction-row">
-        <span className="transaction-label">Account Number:</span>
-        <span className="transaction-value">{accountNumber}</span>
-        </div>
-        <div className="transaction-row">
-        <span className="transaction-label">Date:</span>
-        <span className="transaction-value">{formattedDate}</span>
-        </div>
-        <div className="transaction-row">
-        <span className="transaction-label">Amount:</span>
-        <span className="transaction-value">{currency}{amountValue.toLocaleString()}</span>
-        </div>
-        <div className="transaction-row">
-        <span className="transaction-label">Fee:</span>
-        <span className="transaction-value">{currency}{fee.toLocaleString()}</span>
-        </div>
-        <div className="transaction-row total-row">
-        <span>Total</span>
-        <span>{currency}{total.toLocaleString()}</span>
-        </div>
-    </div>
-    
-    <button 
-        onClick={handleConfirm}
-        className="primary-button"
-    >
-        Confirm
-    </button>
-    
-    <button 
-        onClick={handleGoBack}
-        className="secondary-button"
-    >
-        <span>←</span> Go Back
-    </button>
-    </div>
-) : showSuccess ? (
-    <div className="success-modal">
-    <div className="success-icon">
-        <span>✓</span>
-    </div>
-    
-    <h2 className="success-title">Payment Successful!</h2>
-    <p className="success-subtitle">Your payment transaction has completed</p>
-    
-    <div className="transaction-details">
-        <div className="transaction-row">
-        <span className="transaction-label">To:</span>
-        <span className="transaction-value">{data.to}</span>
-        </div>
-        <div className="transaction-row">
-        <span className="transaction-label">Date:</span>
-        <span className="transaction-value">{data.date}</span>
-        </div>
-        <div className="transaction-row">
-        <span className="transaction-label">Amount:</span>
-        <span className="transaction-value">{currency}{data.amount}</span>
-        </div>
-        <div className="transaction-row">
-        <span className="transaction-label">Reference:</span>
-        <span className="transaction-value">{data.reference}</span>
-        </div>
-        <div className="transaction-row">
-        <span className="transaction-label">Fee:</span>
-        <span className="transaction-value">{data.fee}</span>
-        </div>
-        <div className="transaction-row total-row">
-        <span>Total</span>
-        <span>{data.total}</span>
-        </div>
-    </div>
-    
-    <button 
-        onClick={handleSendAnother}
-        className="primary-button send-another-button"
-    >
-        <span>↗</span> Send Another Money
-    </button>
-    
-    <button 
-        onClick={handleFinish}
-        className="secondary-button"
-    >
-        Finish
-    </button>
-    </div>
-) : (
-    <div className="form-container">
+    function confirm() {
+        setSending(true)
+        sendMoneyInternal(user?.token, accountNumber, String(value), note)
+            .then(res => {
+                if (res.status === 401) return logout()
+                if (!res.success) throw new Error(res.message)
+                if (user) login({ ...user, balance: balance - value } as userType)
+                setReceipt(res.data)
+                setReviewing(false)
+            })
+            .catch(err => { setReviewing(false); setError(err.message) })
+            .finally(() => setSending(false))
+    }
 
-{/* Toggle Buttons */}
-<div className="toggle-container">
-<label className="toggle-label">
-    <input
-    type="checkbox"
-    className="toggle-input"
-    checked={viewMode === 'internal'}
-    onChange={() => toggleViewMode('internal')}
-    />
-    <span className={`toggle-button ${viewMode === 'internal' ? 'active' : 'inactive'}`}>
-    <span className={`toggle-checkbox ${viewMode === 'internal' ? 'active' : 'inactive'}`}><img src="/src/assets/images/icons/Vector.png" alt='image'/></span>
-    Internal
-    </span>
-</label>
+    function reset() {
+        setReceipt(null); setAccountNumber(''); setAmount(''); setNote(''); setError('')
+    }
 
-<label className="toggle-label">
-    <input
-    type="checkbox"
-    className="toggle-input"
-    checked={viewMode === 'external'}
-    onChange={() => toggleViewMode('external')}
-    />
-    <span className={`toggle-button ${viewMode === 'external' ? 'active' : 'inactive'}`}>
-    <span className={`toggle-checkbox ${viewMode === 'external' ? 'active' : 'inactive'}`}><img src="/src/assets/images/icons/Vector.png" alt='image'/></span>
-    External
-    </span>
-</label>
-</div>
-    
-    {/* Search Input */}
-<div className="search-container">
-    <div className="search-input-wrapper">
-        <div className="search-icon">
-        <img src="/src/assets/images/images/recent users avatar/Send Money/search-normal.png" alt="" />
-        </div>
-        <input
-        type="text"
-        className="search-input"
-        placeholder="Search by phone number"
-        value={searchQuery}
-        onChange={(e) => setSearchQuery(e.target.value)}
-        />
-    </div>
-</div>
-
-    
-    {/* Recent Contacts */}
-    <div className="contacts-container">
-    <h2 className="contacts-title">Recent</h2>
-    <div className="contacts-grid">
-        <div className="contacts-list recent-slider">
-        {filteredContacts.map((contact) => (
-            <div key={contact.id} className="contact-item">
-            <div className="contact-image">
-                <img src={contact.image} alt={contact.name} />
-            </div>
-            <span className="contact-name">{contact.name}</span>
-            </div>
-        ))}
-        </div>
-    </div>
-    </div>
-    
-    {/* Account Number Input */}
-    <div className="input-container">
-        <input
-        type="text"
-        className="form-input"
-        placeholder="Account number"
-        value={accountNumber}
-        onChange={(e) => setAccountNumber(e.target.value)}
-        />
-    </div>
-    
-    {/* Bank Selection - Only for External */}
-    {viewMode === 'external' && (
-        <div className="input-container">
-        <div className="select-wrapper">
-                <select 
-                title='banks'
-                className="form-select option"
-                value={selectedBank}
-                onChange={handleChange}
-                onClick={handleClick}
-                >
-                <option value="">Select Bank</option>
-                {bank.map((item: {name: string}, idx: number) => (
-                    <option value="bank-a" key={idx}>{item.name}</option>
-                ))}
-                
-                </select>
-                <div className="select-arrow"></div>
-            </div>
-        </div>
-    )}
-    
-    {/* Currency, Amount and Note in a row */}
-    <div className="form-row">
-        <div className="form-group currency-group">
-        <div className="input-label">
-            <label>Currency</label>
-        </div>
-        <div className="select-wrapper">
-            <select 
-            title='currency'
-            className="form-select"
-            value={currency}
-            onChange={(e) => setCurrency(e.target.value)}
-            >
-            <option value="₦">₦</option>
-            
-            </select>
-            <div className="select-arrow"></div>
-        </div>
-        </div>
-        
-        <div className="form-group amount-group">
-        <div className="input-label">
-            <label>Amount</label>
-        </div>
-        <input
-            type="text"
-            className="form-input"
-            placeholder="0.00"
-            value={amount}
-            onChange={(e) => setAmount(e.target.value)}
-        />
-        </div>
-        
-    <div className="form-group note-group">
-        <div className="input-label">
-            <label>Note (Optional)</label>
-        </div>
-            <input
-                type="text"
-                className="form-input"
-                placeholder="What's it for"
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-            />
-        </div>
-    </div>
-    
-            {/* Payment Method Tabs */}
-
-        <div className="payment-section">
-        <h2 className="payment-title">Payment Method</h2>
-                    <div className="payment-options">
-    <div 
-        className={`payment-option ${paymentMethods.some(m => m.type === 'card' && m.selected) ? 'active' : ''}`}
-        onClick={() => selectPaymentMethod('card', '4567')}>
-        <div className="payment-option-icon">
-            <span><img src="/src/assets/images/images/recent users avatar/Send Money/bank.png" alt="" /></span>
-            </div>
-            <div className="payment-option-info">
-            <p>Debit Card ****4567</p>
-            <p>No Fees</p>
-        </div>
-    </div>
-
-        {/* Bank Payment Option */}
-        <div 
-            className={`payment-option ${paymentMethods.some(m => m.type === 'bank' && m.selected) ? 'active' : ''}`}
-            onClick={() => selectPaymentMethod('bank', '8901')}>
-                
-                <div className="payment-option-icon">
-                    <span><img src="/src/assets/images/images/recent users avatar/Send Money/card.png" alt="" /></span>
+    if (receipt) {
+        return (
+            <div className="send">
+                <div className="g-panel send-receipt">
+                    <div className="send-receipt__body">
+                        <p className="send-receipt__label">Sent to {receipt.to}</p>
+                        <p className="g-figure send-receipt__amount"><small>₦</small>{receipt.amount}</p>
+                        <dl className="g-rows">
+                            <div><dt>Reference</dt><dd>{receipt.reference}</dd></div>
+                            <div><dt>Date</dt><dd>{receipt.date}</dd></div>
+                            <div><dt>Fee</dt><dd>{receipt.fee}</dd></div>
+                            <div className="total"><dt>Total</dt><dd>{receipt.total}</dd></div>
+                        </dl>
+                    </div>
                 </div>
-                <div className="payment-option-info">
-                    <p>Bank Account **** 8901</p>
-                    <p>1.5% fees applies</p>
+                <div className="g-actions g-actions--split" style={{ marginTop: '1.5rem' }}>
+                    <Link className="g-btn g-btn--ghost" to={`${BASE_URL}/`}>Done</Link>
+                    <button className="g-btn" onClick={reset}>Send more money</button>
                 </div>
-        </div>
-</div>
-
-{/* Bank Panel that appears when bank is selected */}
-{paymentMethods.some(m => m.type === 'bank' && m.selected) && showNewBankForm && (
-    <div className="bank-panel active">
-        <label>Bank Name</label>
-        <input type="text" placeholder="Enter bank name" />
-        <label>Account Number</label>
-        <input type="text" placeholder="Enter account number" />
-        <button 
-        className="use-payment-button"
-        onClick={() => {
-            selectPaymentMethod('bank', '8901');
-            setShowNewBankForm(false);
-        }}
-        >
-        Use This Bank
-        </button>
-    </div>
-    )}
-
-    {/* Card Panel that appears when card is selected */}
-    {paymentMethods.some(m => m.type === 'card' && m.selected) && showNewCardForm && (
-    <div className="card-panel active">
-        <label>Card Number</label>
-        <input type="text" placeholder="Enter card number" />
-        <label>Expiry Date</label>
-        <input type="text" placeholder="MM/YY" />
-        <label>CVV</label>
-        <input type="text" placeholder="Enter CVV" />
-        <button 
-        className="use-payment-button"
-        onClick={() => {
-            selectPaymentMethod('card', '4567');
-            setShowNewCardForm(false);
-        }}
-        >
-        Use This Card
-        </button>
-    </div>
-)}
-    </div>
-        {/* Continue Button */}
-            <button 
-                onClick={handleContinue}
-                className="primary-button continue-button"
-                disabled={!accountNumber || !amount || (viewMode === 'external' && !selectedBank)}
-            >
-                Continue
-            </button>
             </div>
-        )}
-    </div>
-);
+        )
+    }
+
+    return (
+        <div className="send">
+            <header className="g-page-head">
+                <h1>Send money</h1>
+                <p>Available: <strong>₦{balance.toLocaleString('en-NG')}</strong></p>
+            </header>
+
+            <div className="g-segment" role="group" aria-label="Send to" style={{ marginBottom: '1.5rem' }}>
+                <button aria-pressed={mode === 'gbese'} onClick={() => setMode('gbese')}>Gbese account</button>
+                <button aria-pressed={mode === 'bank'} onClick={() => setMode('bank')}>Other bank</button>
+            </div>
+
+            {mode === 'bank' ? (
+                <div className="g-empty">
+                    <h3>Bank transfers are coming soon</h3>
+                    <p>For now you can send money to anyone with a Gbese account, free and instantly.</p>
+                    <button className="g-btn g-btn--sm" onClick={() => setMode('gbese')}>Send to a Gbese account</button>
+                </div>
+            ) : (
+                <form className="send-form" onSubmit={review} noValidate>
+                    <div className="g-field">
+                        <label htmlFor="acct">Recipient’s account number</label>
+                        <input id="acct" inputMode="numeric" maxLength={10} placeholder="10 digits"
+                            value={accountNumber} onChange={e => setAccountNumber(e.target.value.replace(/\D/g, ''))} />
+                        {MOCK_ENABLED && (
+                            <span className="g-field__hint">
+                                Demo accounts:{' '}
+                                {DEMO_RECIPIENTS.filter(r => r.acct !== user?.acctNumber).map(r => (
+                                    <button type="button" key={r.acct} className="send-demo" onClick={() => setAccountNumber(r.acct)}>
+                                        {r.name} ({r.acct})
+                                    </button>
+                                ))}
+                            </span>
+                        )}
+                    </div>
+
+                    <div className="g-field">
+                        <label htmlFor="amt">Amount</label>
+                        <div className="g-affix g-affix--prefix">
+                            <span className="g-affix__prefix">₦</span>
+                            <input id="amt" inputMode="numeric" placeholder="0" value={amount}
+                                onChange={e => setAmount(e.target.value.replace(/\D/g, ''))} />
+                        </div>
+                    </div>
+
+                    <div className="g-field">
+                        <label htmlFor="note">Note <span className="g-field__hint">(optional)</span></label>
+                        <input id="note" maxLength={80} placeholder="What’s it for?" value={note} onChange={e => setNote(e.target.value)} />
+                    </div>
+
+                    {error && <p className="g-error" role="alert">{error}</p>}
+
+                    <button className="g-btn g-btn--block" type="submit">Review transfer</button>
+                </form>
+            )}
+
+            {reviewing && (
+                <div className="g-modal" role="dialog" aria-modal="true" aria-labelledby="rev-h">
+                    <div className="g-modal__dialog">
+                        <div className="g-modal__head">
+                            <div>
+                                <h2 id="rev-h">Check the details</h2>
+                                <p>Money sent to a Gbese account arrives instantly and can’t be reversed.</p>
+                            </div>
+                            <button className="g-icon-btn" onClick={() => setReviewing(false)} aria-label="Close"><X size={20} /></button>
+                        </div>
+                        <dl className="g-rows">
+                            <div><dt>To account</dt><dd>{accountNumber}</dd></div>
+                            {note && <div><dt>Note</dt><dd>{note}</dd></div>}
+                            <div><dt>Amount</dt><dd>₦{value.toLocaleString('en-NG')}</dd></div>
+                            <div><dt>Fee</dt><dd>₦0</dd></div>
+                            <div className="total"><dt>Total</dt><dd>₦{value.toLocaleString('en-NG')}</dd></div>
+                        </dl>
+                        <div className="g-actions">
+                            <button className="g-btn g-btn--ghost" onClick={() => setReviewing(false)}>Edit</button>
+                            <Button onClick={confirm} isLoading={sending} disabled={sending}>Send ₦{value.toLocaleString('en-NG')}</Button>
+                        </div>
+                    </div>
+                </div>
+            )}
+        </div>
+    )
 }
